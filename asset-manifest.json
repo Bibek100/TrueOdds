@@ -1,0 +1,15 @@
+{
+  "files": {
+    "main.css": "/NFLBetingAssistant/static/css/main.e6c13ad2.css",
+    "main.js": "/NFLBetingAssistant/static/js/main.7694e0ba.js",
+    "static/js/453.a7d9110b.chunk.js": "/NFLBetingAssistant/static/js/453.a7d9110b.chunk.js",
+    "index.html": "/NFLBetingAssistant/index.html",
+    "main.e6c13ad2.css.map": "/NFLBetingAssistant/static/css/main.e6c13ad2.css.map",
+    "main.7694e0ba.js.map": "/NFLBetingAssistant/static/js/main.7694e0ba.js.map",
+    "453.a7d9110b.chunk.js.map": "/NFLBetingAssistant/static/js/453.a7d9110b.chunk.js.map"
+  },
+  "entrypoints": [
+    "static/css/main.e6c13ad2.css",
+    "static/js/main.7694e0ba.js"
+  ]
+}
