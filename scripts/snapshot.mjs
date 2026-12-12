@@ -9,6 +9,7 @@
 //   nfl/leaders.json      weekly data for the top teams (league leader tables)
 //   news.json             headlines from several outlets, with stories many outlets cover marked as trending
 //   highlights.json       full match highlights from official YouTube channels
+//   legends.json          career goal totals for the Race to 1,000 page, with each player's total over time
 //   predictions.json      every game's pre-kickoff win chances and, later, the result
 //   accuracy.json         how often the favourite won, overall and by confidence band
 //
@@ -17,6 +18,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { extractPlayerStatsByCategory } from '../utils/helpers.js';
 import { fairProbs, normalizeOdds } from '../utils/odds.js';
+import { fetchLegends } from '../utils/legends.js';
 
 const SITE = 'https://site.api.espn.com/apis/site/v2/sports';
 const NFL_WEEKS = 18;
@@ -421,9 +423,41 @@ async function snapshotHighlights() {
   if (out.nfl.length + out.soccer.length > 0) await writeJson('highlights.json', out);
 }
 
+// Career goals. Each player's total is also logged by date, so the page can
+// draw how the race has moved since the job started.
+async function snapshotLegends() {
+  const prev = await readJson('legends.json', { history: {} });
+  // Career totals move slowly: refresh a few times a day, not every run.
+  if (prev.generatedAt && now.getTime() - new Date(prev.generatedAt).getTime() < 6 * 60 * 60 * 1000 && !process.argv.includes('--only=legends')) return;
+  const data = await fetchLegends({ extended: true });
+  requests += 3 + data.players.filter((p) => p.active).length * 2;
+  // A source that failed this run must not wipe what an earlier run found.
+  const before = new Map((prev.players || []).map((p) => [p.title, p]));
+  data.players.forEach((p) => {
+    const old = before.get(p.title);
+    if (!old) return;
+    for (const key of ['photo', 'born', 'team', 'season', 'byYear']) if (!p[key] && old[key]) p[key] = old[key];
+    if (p.active && (p.age === null || p.age === undefined) && p.born) p.age = Math.floor((now - new Date(p.born)) / (365.2425 * 24 * 60 * 60 * 1000));
+    if (!p.awards?.length && old.awards?.length) p.awards = old.awards;
+  });
+  const day = now.toISOString().slice(0, 10);
+  const history = prev.history || {};
+  data.players.filter((p) => p.active).forEach((p) => {
+    const log = history[p.title] || (history[p.title] = []);
+    const last = log[log.length - 1];
+    if (!last || last[1] !== p.goals) log.push([day, p.goals]);
+  });
+  console.log(`Legends: ${data.players.length} players, leader ${data.players[0]?.name} ${data.players[0]?.goals}`);
+  await writeJson('legends.json', { ...data, history });
+}
+
 const stored = await readJson('predictions.json', { games: {} });
 const log = stored.games || {};
 const failures = [];
+if (process.argv.includes('--only=legends')) {
+  await snapshotLegends();
+  process.exit(0);
+}
 if (process.argv.includes('--only=highlights')) {
   await snapshotHighlights();
   process.exit(0);
@@ -432,6 +466,7 @@ await snapshotNfl(log).catch((err) => failures.push(`NFL: ${err.message}`));
 await snapshotSoccer(log).catch((err) => failures.push(`Soccer: ${err.message}`));
 await snapshotNews().catch((err) => failures.push(`News: ${err.message}`));
 await snapshotHighlights().catch((err) => failures.push(`Highlights: ${err.message}`));
+await snapshotLegends().catch((err) => failures.push(`Legends: ${err.message}`));
 await writeJson('predictions.json', { updatedAt: now.toISOString(), games: log });
 await writeJson('accuracy.json', summarise(log));
 console.log(`Done: ${requests} requests, ${Object.keys(log).length} games tracked, output in ${outDir}`);

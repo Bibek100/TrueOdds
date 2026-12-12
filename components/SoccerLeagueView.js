@@ -173,13 +173,13 @@ export default function SoccerLeagueView({ league, leagueName, teams, onSelectTe
       </Typography>
 
       {state.loading ? (
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' }, gap: 2, mb: 4 }} role="progressbar" aria-label="Loading matches and odds">
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)', xl: 'repeat(4, 1fr)' }, gap: 2, mb: 4 }} role="progressbar" aria-label="Loading matches and odds">
           {[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} variant="rounded" height={236} sx={{ bgcolor: 'rgba(255,255,255,0.08)', borderRadius: 3 }} />)}
         </Box>
       ) : days.length === 0 ? (
         <Alert severity="info" sx={{ borderRadius: 3, mb: 4 }}>No {leagueName} matches in the next week.</Alert>
       ) : (
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' }, gap: 2, mb: 4 }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)', xl: 'repeat(4, 1fr)' }, gap: 2, mb: 4 }}>
           {days.flatMap((day) => day.games).map((g) => <MatchCard key={g.id} game={g} onSelect={onSelectTeam} />)}
         </Box>
       )}

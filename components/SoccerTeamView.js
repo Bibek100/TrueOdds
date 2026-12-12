@@ -20,127 +20,153 @@ const fmtDate = (iso) => new Date(iso).toLocaleDateString(undefined, { month: 's
 const fmtDateTime = (iso) => new Date(iso).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 function ResultChip({ result, size = 28 }) {
-  return <Chip label={result} sx={{ fontWeight: 800, backgroundColor: RESULT_COLOR[result] || '#9e9e9e', color: 'white', width: size, height: size, '& .MuiChip-label': { px: 0 } }} />;
+  return <Chip label={result} sx={{ fontWeight: 800, fontSize: size < 24 ? '0.65rem' : undefined, backgroundColor: RESULT_COLOR[result] || '#9e9e9e', color: 'white', width: size, height: size, '& .MuiChip-label': { px: 0 } }} />;
 }
+
+const HOME_COLOR = '#1f6fb8';
+const AWAY_COLOR = '#7cc0f2';
+const DRAW_COLOR = '#c5d3e0';
+const sectionTitle = { fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#5b6b7f' };
+const section = { px: { xs: 2.5, md: 4 }, py: { xs: 3, md: 3.5 }, borderTop: '1px solid #e6eef7' };
 
 function NextMatch({ match }) {
   const { home, away, odds, form, headToHead, stats } = match;
   const ml = odds?.moneyline;
   const probs = ml && ml.home !== null && ml.away !== null && ml.draw !== null ? fairProbs([ml.home, ml.draw, ml.away]) : null;
   const sides = [
-    { label: home.name, p: probs?.[0], price: ml?.home, color: '#2e7d32' },
-    { label: 'Draw', p: probs?.[1], price: ml?.draw, color: '#9e9e9e' },
-    { label: away.name, p: probs?.[2], price: ml?.away, color: '#1976d2' },
+    { label: home.shortName || home.name, p: probs?.[0], price: ml?.home, color: HOME_COLOR, align: 'left' },
+    { label: 'Draw', p: probs?.[1], price: ml?.draw, color: DRAW_COLOR, align: 'center' },
+    { label: away.shortName || away.name, p: probs?.[2], price: ml?.away, color: AWAY_COLOR, align: 'right' },
   ];
   const best = probs ? Math.max(...probs) : null;
+  const when = new Date(match.date);
 
   return (
-    <Card sx={{ ...glass, mb: 4 }}>
-      <CardContent sx={{ p: 4 }}>
-        <Typography variant="h4" sx={{ fontWeight: 800, textAlign: 'center', color: 'primary.main', mb: 1 }}><Ico e="⚽" />Next Match</Typography>
-        <Typography variant="body1" sx={{ textAlign: 'center', color: 'text.secondary', mb: 3 }}>
-          {fmtDateTime(match.date)}{match.venue ? ` · ${match.venue}` : ''}
-        </Typography>
-
-        <Box sx={{ display: 'flex', gap: 3, alignItems: 'stretch', flexWrap: 'wrap', mb: 4 }}>
+    <Card elevation={0} sx={{ borderRadius: 3, background: '#fff', boxShadow: '0 12px 40px rgba(0,0,0,0.28)', overflow: 'hidden', mb: 4 }}>
+      {/* Scoreboard: the two teams either side of the kick-off time. */}
+      <Box sx={{ background: 'linear-gradient(180deg, #0f1c30 0%, #162a45 100%)', color: 'white', px: { xs: 2, md: 4 }, py: { xs: 3, md: 4 } }}>
+        <Typography sx={{ textAlign: 'center', color: '#7cc0f2', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', fontSize: '0.72rem', mb: { xs: 2, md: 2.5 } }}>Next match</Typography>
+        <Box sx={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', columnGap: { xs: 1.5, md: 4 } }}>
           {[home, away].map((t, i) => (
-            <React.Fragment key={t.id}>
-              {i === 1 && <Typography variant="h3" sx={{ alignSelf: 'center', fontWeight: 800, color: 'text.secondary' }}>vs</Typography>}
-              <Paper sx={{ flex: '1 1 260px', p: 3, borderRadius: 3, color: 'white', display: 'flex', alignItems: 'center', gap: 2, background: `linear-gradient(135deg, ${t.color || '#1976d2'} 0%, #1a237e 100%)` }}>
-                {t.logo && <Box component="img" src={t.logo} alt="" sx={{ width: 56, height: 56, objectFit: 'contain', background: 'white', borderRadius: '50%', p: 0.5 }} />}
-                <Box>
-                  <Typography variant="h5" sx={{ fontWeight: 800 }}>{t.name}</Typography>
-                  <Typography variant="body2">{[t.record, i === 0 ? 'Home' : 'Away'].filter(Boolean).join(' · ')}</Typography>
-                </Box>
-              </Paper>
-            </React.Fragment>
+            <Box key={t.id} sx={{ gridColumn: i === 0 ? 1 : 3, gridRow: 1, display: 'flex', flexDirection: { xs: 'column', md: i === 0 ? 'row-reverse' : 'row' }, alignItems: 'center', justifyContent: { md: 'flex-start' }, gap: { xs: 1, md: 2.5 }, textAlign: { xs: 'center', md: i === 0 ? 'right' : 'left' }, minWidth: 0 }}>
+              {t.logo && <Box component="img" src={t.logo} alt="" sx={{ width: { xs: 56, md: 76 }, height: { xs: 56, md: 76 }, objectFit: 'contain', flexShrink: 0 }} />}
+              <Box sx={{ minWidth: 0 }}>
+                <Typography sx={{ fontWeight: 800, fontSize: { xs: '1.05rem', md: '1.6rem' }, lineHeight: 1.15, letterSpacing: '-0.01em' }}>{t.name}</Typography>
+                <Typography sx={{ color: 'rgba(255,255,255,0.7)', fontSize: { xs: '0.78rem', md: '0.9rem' }, mt: 0.25 }}>{[i === 0 ? 'Home' : 'Away', t.record].filter(Boolean).join(' · ')}</Typography>
+              </Box>
+            </Box>
           ))}
+          <Box sx={{ gridColumn: 2, gridRow: 1, textAlign: 'center', px: { xs: 0.5, md: 2 } }}>
+            <Typography sx={{ fontWeight: 800, fontSize: { xs: '1.3rem', md: '2rem' }, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>{when.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</Typography>
+            <Typography sx={{ color: 'rgba(255,255,255,0.8)', fontSize: { xs: '0.78rem', md: '0.92rem' }, fontWeight: 600 }}>{when.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</Typography>
+          </Box>
         </Box>
+        {match.venue && <Typography sx={{ textAlign: 'center', color: 'rgba(255,255,255,0.6)', fontSize: '0.82rem', mt: { xs: 2, md: 2.5 } }}>{match.venue}</Typography>}
+      </Box>
 
+      <Box sx={{ ...section, borderTop: 0 }}>
+        <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 2.5 }}>
+          <Typography component="h3" sx={sectionTitle}>Win chance</Typography>
+          {probs && <Typography sx={{ fontSize: '0.8rem', color: '#5b6b7f' }}>{odds.provider ? `From ${odds.provider} prices, ` : 'From the prices, '}bookmaker margin removed</Typography>}
+        </Box>
         {probs ? (
-          <Paper sx={{ p: 3, mb: 4, borderRadius: 3, background: 'rgba(25, 118, 210, 0.05)' }}>
-            <Typography variant="h6" sx={{ fontWeight: 700, textAlign: 'center', mb: 2 }}>Win Probability (from the odds)</Typography>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', mb: 2 }}>
+          <>
+            <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', mb: 1.5 }}>
               {sides.map((s) => (
-                <Box key={s.label} sx={{ textAlign: 'center', flex: 1, minWidth: 110 }}>
-                  <Typography variant="h4" sx={{ fontWeight: 800, color: s.p === best ? '#2e7d32' : 'text.primary' }}>{(s.p * 100).toFixed(1)}%</Typography>
-                  <Typography variant="body2" color="text.secondary">{s.label}</Typography>
-                  <Chip label={formatPrice(s.price)} size="small" variant="outlined" sx={{ mt: 0.5, fontWeight: 700 }} />
+                <Box key={s.label} sx={{ textAlign: s.align }}>
+                  <Typography sx={{ fontWeight: 800, fontSize: { xs: '1.7rem', md: '2.4rem' }, lineHeight: 1.05, letterSpacing: '-0.02em', color: s.p === best ? HOME_COLOR : '#0d1626', fontVariantNumeric: 'tabular-nums' }}>{(s.p * 100).toFixed(1)}%</Typography>
+                  <Typography sx={{ fontWeight: 600, fontSize: '0.9rem', color: '#0d1626' }}>{s.label}{s.p === best ? ' · favourite' : ''}</Typography>
+                  <Typography sx={{ fontSize: '0.8rem', color: '#5b6b7f', fontVariantNumeric: 'tabular-nums' }}>Price {formatPrice(s.price)}</Typography>
                 </Box>
               ))}
             </Box>
-            <Box sx={{ display: 'flex', height: 12, borderRadius: 2, overflow: 'hidden' }}>
-              {sides.map((s) => <Box key={s.label} sx={{ width: `${s.p * 100}%`, backgroundColor: s.color }} />)}
+            <Box sx={{ display: 'flex', gap: '2px', height: 10 }} role="img" aria-label={sides.map((s) => `${s.label} ${(s.p * 100).toFixed(1)}%`).join(', ')}>
+              {sides.map((s, i) => <Box key={s.label} sx={{ width: `${s.p * 100}%`, backgroundColor: s.color, borderRadius: i === 0 ? '5px 0 0 5px' : i === 2 ? '0 5px 5px 0' : 0 }} />)}
             </Box>
-            <Box sx={{ display: 'flex', gap: 1, justifyContent: 'center', flexWrap: 'wrap', mt: 2 }}>
-              {odds.total.line !== null && <Chip label={`Total goals: ${odds.total.line} (Over ${formatPrice(odds.total.overPrice)} / Under ${formatPrice(odds.total.underPrice)})`} color="primary" variant="outlined" sx={{ fontWeight: 600 }} />}
-              {odds.provider && <Chip label={`Odds: ${odds.provider}`} variant="outlined" />}
-            </Box>
-          </Paper>
+            {odds.total.line !== null && (
+              <Typography sx={{ fontSize: '0.88rem', color: '#44546a', mt: 2 }}>
+                <Box component="span" sx={{ fontWeight: 700, color: '#0d1626' }}>Total goals {odds.total.line}:</Box> over {formatPrice(odds.total.overPrice)}, under {formatPrice(odds.total.underPrice)}
+              </Typography>
+            )}
+          </>
         ) : (
-          <Alert severity="info" sx={{ mb: 4, borderRadius: 3 }}>Odds are not posted for this match yet.</Alert>
+          <Typography sx={{ color: '#5b6b7f' }}>Odds are not posted for this match yet.</Typography>
         )}
+      </Box>
 
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 3, mb: stats.length ? 4 : 0 }}>
-          {[['home', home], ['away', away]].map(([side, t]) => (
-            <Paper key={side} sx={{ p: 3, borderRadius: 3 }}>
-              <Typography variant="h6" sx={{ fontWeight: 700, color: 'primary.main', mb: 2 }}><Ico e="📈" />{t.shortName} — last five</Typography>
-              {[...form[side]].reverse().map((g) => (
-                <Box key={g.id} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 0.75 }}>
-                  <ResultChip result={g.result} />
-                  <Typography variant="body2" sx={{ flex: 1 }}>{g.atVs} {g.opponentName || g.opponent}</Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 700 }}>{g.score}</Typography>
-                  <Typography variant="caption" color="text.secondary" sx={{ width: 52, textAlign: 'right' }}>{fmtDate(g.date)}</Typography>
+      <Box sx={{ ...section, display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: { xs: 3, md: 6 } }}>
+        {[['home', home], ['away', away]].map(([side, t]) => (
+          <Box key={side}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
+              <Typography component="h3" sx={sectionTitle}>{t.shortName} · last five</Typography>
+              <Box sx={{ display: 'flex', gap: 0.5 }}>{[...form[side]].reverse().map((g) => <ResultChip key={g.id} result={g.result} size={20} />)}</Box>
+            </Box>
+            {[...form[side]].reverse().map((g) => (
+              <Box key={g.id} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 0.9, borderBottom: '1px solid #f0f4f9', '&:last-of-type': { borderBottom: 0 } }}>
+                <Typography sx={{ width: 50, fontSize: '0.78rem', color: '#5b6b7f' }}>{fmtDate(g.date)}</Typography>
+                <Typography sx={{ flex: 1, fontSize: '0.92rem', minWidth: 0 }} noWrap><Box component="span" sx={{ color: '#5b6b7f' }}>{g.atVs}</Box> {g.opponentName || g.opponent}</Typography>
+                <Typography sx={{ fontWeight: 700, fontSize: '0.92rem', fontVariantNumeric: 'tabular-nums' }}>{g.score}</Typography>
+                <ResultChip result={g.result} size={22} />
+              </Box>
+            ))}
+            {form[side].length === 0 && <Typography variant="body2" color="text.secondary">No recent matches listed.</Typography>}
+          </Box>
+        ))}
+      </Box>
+
+      {stats.length > 0 && (
+        <Box sx={section}>
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 2.5 }}>
+            <Typography component="h3" sx={sectionTitle}>Season comparison</Typography>
+            <Box sx={{ display: 'flex', gap: 2 }}>
+              {[[HOME_COLOR, home.shortName], [AWAY_COLOR, away.shortName]].map(([color, label]) => (
+                <Box key={label} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                  <Box sx={{ width: 14, height: 8, borderRadius: 4, backgroundColor: color }} />
+                  <Typography sx={{ fontSize: '0.8rem', color: '#44546a' }}>{label}</Typography>
                 </Box>
               ))}
-              {form[side].length === 0 && <Typography variant="body2" color="text.secondary">No recent matches listed.</Typography>}
-            </Paper>
-          ))}
-        </Box>
-
-        {stats.length > 0 && (
-          <Paper sx={{ p: 3, borderRadius: 3, mb: headToHead ? 4 : 0 }}>
-            <Typography variant="h5" sx={{ fontWeight: 800, textAlign: 'center', color: 'primary.main', mb: 2 }}><Ico e="📊" />Season Comparison</Typography>
+            </Box>
+          </Box>
+          <Box sx={{ display: 'grid', rowGap: 2 }}>
             {stats.map((s) => {
               const a = parseFloat(s.home) || 0;
               const b = parseFloat(s.away) || 0;
-              const share = a + b > 0 ? (Math.abs(a) / (Math.abs(a) + Math.abs(b))) * 100 : 50;
+              const share = Math.abs(a) + Math.abs(b) > 0 ? (Math.abs(a) / (Math.abs(a) + Math.abs(b))) * 100 : 50;
               return (
-                <Box key={s.label} sx={{ mb: 2 }}>
-                  <Typography variant="subtitle2" sx={{ textAlign: 'center', fontWeight: 700 }}>{s.label}</Typography>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                    <Typography sx={{ width: 56, textAlign: 'right', fontWeight: 800 }}>{s.home}</Typography>
-                    <Box sx={{ flex: 1, display: 'flex', height: 22, borderRadius: 3, overflow: 'hidden' }}>
-                      <Box sx={{ width: `${share}%`, background: 'linear-gradient(90deg, #43a047, #2e7d32)' }} />
-                      <Box sx={{ flex: 1, background: 'linear-gradient(90deg, #1976d2, #42a5f5)' }} />
+                <Box key={s.label} sx={{ display: 'grid', gridTemplateColumns: { xs: '44px 1fr 44px', md: '64px 1fr 64px' }, alignItems: 'center', columnGap: 1.5 }}>
+                  <Typography sx={{ textAlign: 'right', fontWeight: a >= b ? 800 : 500, fontVariantNumeric: 'tabular-nums' }}>{s.home}</Typography>
+                  <Box>
+                    <Typography sx={{ textAlign: 'center', fontSize: '0.8rem', fontWeight: 600, color: '#44546a', mb: 0.5 }}>{s.label}</Typography>
+                    <Box sx={{ display: 'flex', gap: '2px', height: 8 }}>
+                      <Box sx={{ width: `${share}%`, backgroundColor: HOME_COLOR, borderRadius: '4px 0 0 4px' }} />
+                      <Box sx={{ flex: 1, backgroundColor: AWAY_COLOR, borderRadius: '0 4px 4px 0' }} />
                     </Box>
-                    <Typography sx={{ width: 56, fontWeight: 800 }}>{s.away}</Typography>
                   </Box>
+                  <Typography sx={{ fontWeight: b >= a ? 800 : 500, fontVariantNumeric: 'tabular-nums' }}>{s.away}</Typography>
                 </Box>
               );
             })}
-            <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-              <Typography variant="caption" sx={{ fontWeight: 700 }}>{home.abbr}</Typography>
-              <Typography variant="caption" sx={{ fontWeight: 700 }}>{away.abbr}</Typography>
-            </Box>
-          </Paper>
-        )}
+          </Box>
+        </Box>
+      )}
 
-        {headToHead && headToHead.games.length > 0 && (
-          <Paper sx={{ p: 3, borderRadius: 3 }}>
-            <Typography variant="h6" sx={{ fontWeight: 700, color: 'primary.main', mb: 1 }}><Ico e="🤝" />Head-to-Head {headToHead.summary && <Chip label={headToHead.summary} size="small" sx={{ ml: 1, fontWeight: 600 }} />}</Typography>
-            {headToHead.games.map((g) => (
-              <Box key={g.id} sx={{ display: 'flex', gap: 2, py: 0.75, flexWrap: 'wrap' }}>
-                <Typography variant="caption" color="text.secondary" sx={{ width: 90 }}>{new Date(g.date).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</Typography>
-                <Typography variant="body2" sx={{ flex: 1 }}>
-                  <b style={{ fontWeight: g.home.winner ? 800 : 400 }}>{g.home.name}</b> {g.home.score}–{g.away.score} <b style={{ fontWeight: g.away.winner ? 800 : 400 }}>{g.away.name}</b>
-                </Typography>
-                <Typography variant="caption" color="text.secondary">{g.competition}</Typography>
-              </Box>
-            ))}
-          </Paper>
-        )}
-      </CardContent>
+      {headToHead && headToHead.games.length > 0 && (
+        <Box sx={section}>
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 1.5 }}>
+            <Typography component="h3" sx={sectionTitle}>Head to head</Typography>
+            {headToHead.summary && <Typography sx={{ fontSize: '0.8rem', color: '#44546a', fontWeight: 600 }}>{headToHead.summary}</Typography>}
+          </Box>
+          {headToHead.games.map((g) => (
+            <Box key={g.id} sx={{ display: 'grid', gridTemplateColumns: { xs: '86px 1fr', md: '110px 1fr auto' }, alignItems: 'center', columnGap: 2, py: 0.9, borderBottom: '1px solid #f0f4f9', '&:last-of-type': { borderBottom: 0 } }}>
+              <Typography sx={{ fontSize: '0.78rem', color: '#5b6b7f' }}>{new Date(g.date).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</Typography>
+              <Typography sx={{ fontSize: '0.92rem' }}>
+                <Box component="span" sx={{ fontWeight: g.home.winner ? 800 : 400 }}>{g.home.name}</Box> <Box component="span" sx={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{g.home.score}–{g.away.score}</Box> <Box component="span" sx={{ fontWeight: g.away.winner ? 800 : 400 }}>{g.away.name}</Box>
+              </Typography>
+              <Typography sx={{ display: { xs: 'none', md: 'block' }, fontSize: '0.78rem', color: '#5b6b7f' }}>{g.competition}</Typography>
+            </Box>
+          ))}
+        </Box>
+      )}
     </Card>
   );
 }

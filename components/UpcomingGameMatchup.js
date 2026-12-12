@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { onDark } from '../utils/logos';
 import Ico from './Ico';
 import {
   Card, CardContent, Typography, Box, Grid, LinearProgress,
@@ -261,81 +262,54 @@ const UpcomingGameMatchup = ({ gameData, teamId, selectedLeague }) => {
 
   return (
     <Fade in={true} timeout={600}>
-      <Card sx={{
-        borderRadius: 4,
-        background: '#fff',
-        backdropFilter: 'blur(10px)',
-        boxShadow: '0 8px 32px rgba(0,0,0,0.1)',
-        border: '1px solid rgba(255,255,255,0.2)'
-      }}>
-        <CardContent sx={{ p: 4 }}>
-          {/* Game Header */}
-          <Box sx={{ textAlign: 'center', mb: 4 }}>
-            <Typography variant="h4" sx={{ fontWeight: 800, mb: 1, color: 'primary.main' }}>
-              Upcoming Game Preview
-            </Typography>
-            <Typography variant="h6" sx={{ color: 'text.secondary', mb: 1 }}>
-              {formatDate(matchupData.date)}
-            </Typography>
-            {matchupData.venue && (
-              <Chip
-                label={`${matchupData.venue.fullName} - ${matchupData.venue.address?.city}, ${matchupData.venue.address?.state}`}
-                variant="outlined"
-                sx={{ fontWeight: 600 }}
-              />
-            )}
-          </Box>
-
-          {/* Win Probability Section */}
-          {matchupData.predictor && (homeWinProb !== null || awayWinProb !== null) && (
-            <Paper sx={{ p: 3, mb: 4, borderRadius: 3, background: 'rgba(25, 118, 210, 0.05)' }}>
-              <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, textAlign: 'center' }}>
-                Win Probability
-              </Typography>
-              <Grid container spacing={3} alignItems="center">
-                <Grid item xs={5}>
-                  <Box sx={{ textAlign: 'center' }}>
-                    <Typography variant="h4" sx={{ fontWeight: 800, color: awayWinProb > 50 ? '#2e7d32' : 'text.primary' }}>
-                      {awayWinProb?.toFixed(1)}%
-                    </Typography>
-                    <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                      {matchupData.awayTeam.team.displayName}
-                    </Typography>
-                  </Box>
-                </Grid>
-                <Grid item xs={2}>
-                  <Typography variant="h6" sx={{ textAlign: 'center', fontWeight: 700 }}>
-                    vs
-                  </Typography>
-                </Grid>
-                <Grid item xs={5}>
-                  <Box sx={{ textAlign: 'center' }}>
-                    <Typography variant="h4" sx={{ fontWeight: 800, color: homeWinProb > 50 ? '#2e7d32' : 'text.primary' }}>
-                      {homeWinProb?.toFixed(1)}%
-                    </Typography>
-                    <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                      {matchupData.homeTeam.team.displayName}
-                    </Typography>
-                  </Box>
-                </Grid>
-              </Grid>
-              <Box sx={{ mt: 2 }}>
-                <LinearProgress
-                  variant="determinate"
-                  value={awayWinProb}
-                  sx={{
-                    height: 12,
-                    borderRadius: 2,
-                    backgroundColor: 'rgba(211, 47, 47, 0.2)',
-                    '& .MuiLinearProgress-bar': {
-                      backgroundColor: '#2e7d32'
-                    }
-                  }}
-                />
+      <Card elevation={0} sx={{ borderRadius: 3, background: '#fff', boxShadow: '0 12px 40px rgba(0,0,0,0.28)', overflow: 'hidden' }}>
+        {/* Scoreboard: away team, kick-off, home team. */}
+        <Box sx={{ background: 'linear-gradient(180deg, #0f1c30 0%, #162a45 100%)', color: 'white', px: { xs: 2, md: 4 }, py: { xs: 3, md: 4 } }}>
+          <Typography sx={{ textAlign: 'center', color: '#7cc0f2', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', fontSize: '0.72rem', mb: { xs: 2, md: 2.5 } }}>Next game</Typography>
+          <Box sx={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', columnGap: { xs: 1.5, md: 4 } }}>
+            {[matchupData.awayTeam, matchupData.homeTeam].map((t, i) => (
+              <Box key={t.team.id} sx={{ gridColumn: i === 0 ? 1 : 3, gridRow: 1, display: 'flex', flexDirection: { xs: 'column', md: i === 0 ? 'row-reverse' : 'row' }, alignItems: 'center', gap: { xs: 1, md: 2.5 }, textAlign: { xs: 'center', md: i === 0 ? 'right' : 'left' }, minWidth: 0 }}>
+                {t.team.logo && <Box component="img" src={onDark(t.team.logo)} alt="" sx={{ width: { xs: 56, md: 76 }, height: { xs: 56, md: 76 }, objectFit: 'contain', flexShrink: 0 }} />}
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography sx={{ fontWeight: 800, fontSize: { xs: '1.05rem', md: '1.6rem' }, lineHeight: 1.15, letterSpacing: '-0.01em' }}>{t.team.displayName}</Typography>
+                  <Typography sx={{ color: 'rgba(255,255,255,0.7)', fontSize: { xs: '0.78rem', md: '0.9rem' }, mt: 0.25 }}>{[i === 0 ? 'Away' : 'Home', t.records?.find(r => r.name === 'overall')?.summary].filter(Boolean).join(' · ')}</Typography>
+                </Box>
               </Box>
-            </Paper>
+            ))}
+            <Box sx={{ gridColumn: 2, gridRow: 1, textAlign: 'center', px: { xs: 0.5, md: 2 } }}>
+              <Typography sx={{ fontWeight: 800, fontSize: { xs: '1.3rem', md: '2rem' }, lineHeight: 1.1 }}>{new Date(matchupData.date).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</Typography>
+              <Typography sx={{ color: 'rgba(255,255,255,0.8)', fontSize: { xs: '0.78rem', md: '0.92rem' }, fontWeight: 600 }}>{new Date(matchupData.date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</Typography>
+            </Box>
+          </Box>
+          {matchupData.venue && (
+            <Typography sx={{ textAlign: 'center', color: 'rgba(255,255,255,0.6)', fontSize: '0.82rem', mt: { xs: 2, md: 2.5 } }}>
+              {[matchupData.venue.fullName, [matchupData.venue.address?.city, matchupData.venue.address?.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}
+            </Typography>
           )}
+        </Box>
 
+        {matchupData.predictor && (homeWinProb !== null || awayWinProb !== null) && (
+          <Box sx={{ px: { xs: 2.5, md: 4 }, py: { xs: 3, md: 3.5 }, borderBottom: '1px solid #e6eef7' }}>
+            <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 2.5 }}>
+              <Typography component="h3" sx={{ fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#5b6b7f' }}>Win chance</Typography>
+              <Typography sx={{ fontSize: '0.8rem', color: '#5b6b7f' }}>ESPN matchup predictor</Typography>
+            </Box>
+            <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', mb: 1.5 }}>
+              {[[matchupData.awayTeam, awayWinProb, 'left'], [matchupData.homeTeam, homeWinProb, 'right']].map(([t, p, align]) => (
+                <Box key={t.team.id} sx={{ textAlign: align }}>
+                  <Typography sx={{ fontWeight: 800, fontSize: { xs: '1.7rem', md: '2.4rem' }, lineHeight: 1.05, letterSpacing: '-0.02em', color: p > 50 ? '#1f6fb8' : '#0d1626' }}>{p?.toFixed(1)}%</Typography>
+                  <Typography sx={{ fontWeight: 600, fontSize: '0.9rem', color: '#0d1626' }}>{t.team.displayName}{p > 50 ? ' · favourite' : ''}</Typography>
+                </Box>
+              ))}
+            </Box>
+            <Box sx={{ display: 'flex', gap: '2px', height: 10 }} role="img" aria-label={`${matchupData.awayTeam.team.displayName} ${awayWinProb?.toFixed(1)}%, ${matchupData.homeTeam.team.displayName} ${homeWinProb?.toFixed(1)}%`}>
+              <Box sx={{ width: `${awayWinProb}%`, backgroundColor: '#1f6fb8', borderRadius: '5px 0 0 5px' }} />
+              <Box sx={{ flex: 1, backgroundColor: '#7cc0f2', borderRadius: '0 5px 5px 0' }} />
+            </Box>
+          </Box>
+        )}
+
+        <CardContent sx={{ p: { xs: 2.5, md: 4 } }}>
           {/* Defensive Stats Comparison (Visual Display) */}
           {matchupData.homeTeam?.defensiveYards && matchupData.awayTeam?.defensiveYards && (
             <DefensiveStatsComparisonSimple
@@ -544,19 +518,21 @@ const TeamStatsCard = ({ team, isAway, offensiveStats, defensiveStats }) => {
   return (
     <Box>
       {/* Team Header */}
-      <Paper sx={{
-        p: 2,
+      <Paper elevation={0} sx={{
+        pl: 1.5,
+        py: 0.5,
         mb: 2,
-        borderRadius: 3,
-        background: `linear-gradient(135deg, #${team.team.color || '1976d2'} 0%, #${team.team.alternateColor || '1565c0'} 100%)`,
-        color: 'white'
+        borderRadius: 0,
+        background: 'transparent',
+        borderLeft: `4px solid #${team.team.color || '1976d2'}`,
+        color: '#0d1626'
       }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
           {team.team.logo && (
-            <img src={team.team.logo} alt={team.team.name} style={{ width: 50, height: 50 }} />
+            <img src={team.team.logo} alt="" style={{ width: 40, height: 40, objectFit: 'contain' }} />
           )}
           <Box>
-            <Typography variant="h5" sx={{ fontWeight: 800 }}>
+            <Typography variant="h6" sx={{ fontWeight: 800, lineHeight: 1.2 }}>
               {team.team.displayName}
             </Typography>
             <Typography variant="body2" sx={{ opacity: 0.9 }}>

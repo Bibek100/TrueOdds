@@ -6,6 +6,8 @@ import HomePage from './components/HomePage';
 import LegalPage from './components/LegalPage';
 import AccuracyPage from './components/AccuracyPage';
 import HowItWorksPage from './components/HowItWorksPage';
+import LegendsPage from './components/LegendsPage';
+import AssistRacePage from './components/AssistRacePage';
 import { NavBar, Footer, PAGE_BACKGROUND } from './components/SiteChrome';
 import { SOCCER_LEAGUES } from './services/espn';
 
@@ -36,7 +38,7 @@ const theme = createTheme({
 });
 
 const legalFromHash = () => {
-  const m = window.location.hash.match(/^#\/(privacy|terms|accuracy|how-it-works)$/);
+  const m = window.location.hash.match(/^#\/(privacy|terms|accuracy|how-it-works|race-to-1000|assist-race)$/);
   return m ? m[1] : null;
 };
 
@@ -57,8 +59,8 @@ function App() {
       <div className="App" style={{ minHeight: '100vh', background: PAGE_BACKGROUND, backgroundAttachment: 'fixed' }}>
         <NavBar league={league} page={legal} onHome={() => go('#/')} onOpenLeague={(l) => go(`#/league/${l}`)} onSearchPick={(o) => go(o.type === 'team' ? `#/league/${o.league}/team/${o.id}` : `#/league/${o.league}`)} />
         {league
-          ? <StatsDashboard league={league} teamId={teamId} onLeagueChange={(l) => go(`#/league/${l}`)} />
-          : legal === 'accuracy' ? <AccuracyPage /> : legal === 'how-it-works' ? <HowItWorksPage onOpenLeague={(l) => go(`#/league/${l}`)} /> : legal ? <LegalPage page={legal} /> : <HomePage onOpenLeague={(l) => go(`#/league/${l}`)} />}
+          ? <StatsDashboard league={league} teamId={teamId} onLeagueChange={(l) => go(`#/league/${l}`)} onTeamChange={(l, id) => { window.location.hash = `#/league/${l}/team/${id}`; }} />
+          : legal === 'accuracy' ? <AccuracyPage /> : legal === 'race-to-1000' ? <LegendsPage /> : legal === 'assist-race' ? <AssistRacePage /> : legal === 'how-it-works' ? <HowItWorksPage onOpenLeague={(l) => go(`#/league/${l}`)} /> : legal ? <LegalPage page={legal} /> : <HomePage onOpenLeague={(l) => go(`#/league/${l}`)} />}
         <Footer />
       </div>
     </ThemeProvider>

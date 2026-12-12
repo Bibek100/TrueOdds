@@ -24,6 +24,7 @@ export function NavBar({ league, page, onHome, onOpenLeague, onSearchPick }) {
     ['Home', !league && !page, onHome],
     ['NFL', league === 'nfl', () => onOpenLeague('nfl')],
     ['Soccer', league in SOCCER_LEAGUES, () => onOpenLeague(league in SOCCER_LEAGUES ? league : 'eng.1')],
+    ['Race to 1,000', page === 'race-to-1000' || page === 'assist-race', () => { window.location.hash = '#/race-to-1000'; }],
     ['Track record', page === 'accuracy', () => { window.location.hash = '#/accuracy'; }],
     ['How it works', page === 'how-it-works', () => { window.location.hash = '#/how-it-works'; }],
   ];
@@ -31,7 +32,7 @@ export function NavBar({ league, page, onHome, onOpenLeague, onSearchPick }) {
     <Box component="header" sx={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'rgba(8, 12, 22, 0.82)', backdropFilter: 'blur(12px)', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
       <Container maxWidth="lg" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: { xs: 'wrap', md: 'nowrap' }, columnGap: 2, rowGap: 1, py: 1 }}>
         <Box onClick={onHome} sx={{ display: 'flex', alignItems: 'center', gap: 1, cursor: 'pointer', color: 'white', minWidth: 0 }}>
-          <Box component="img" src={`${process.env.PUBLIC_URL}/coaxis-logo.png`} alt="Coaxis Sports Hub" sx={{ width: 40, height: 40, objectFit: 'contain', mixBlendMode: 'screen' }} />
+          <Box component="img" src={`${process.env.PUBLIC_URL}/coaxis-logo.png`} alt="Coaxis Sports Hub" sx={{ width: 40, height: 40, objectFit: 'contain' }} />
           <Box sx={{ display: { xs: 'none', sm: 'block' }, lineHeight: 1 }}>
             <Typography sx={{ fontWeight: 800, fontSize: '1.05rem', letterSpacing: '-0.01em', whiteSpace: 'nowrap', lineHeight: 1.15 }}>{APP_NAME}</Typography>
             <Typography sx={{ fontSize: '0.68rem', fontWeight: 600, color: 'rgba(255,255,255,0.6)', whiteSpace: 'nowrap', lineHeight: 1.15 }}>by Coaxis Sports Hub</Typography>

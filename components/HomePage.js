@@ -4,6 +4,7 @@ import { Box, Button, Chip, Container, Fade, Paper, Typography } from '@mui/mate
 import { APP_NAME } from '../brand';
 import { SOCCER_LEAGUES } from '../services/espn';
 import NewsSection from './NewsSection';
+import RaceTeaser from './RaceTeaser';
 
 const EXAMPLE = [
   ['Arsenal', '-160', '61.5%', '59.1%'],
@@ -65,6 +66,8 @@ export default function HomePage({ onOpenLeague }) {
             </Paper>
           </Box>
         </Fade>
+
+        <RaceTeaser />
 
         <NewsSection league="nfl" title="Trending NFL stories" />
         <NewsSection league="soccer" title="Trending soccer stories" />

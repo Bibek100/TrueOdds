@@ -60,7 +60,7 @@ export default function NewsSection({ league, title, limit = 18, videos = false 
           <IconButton aria-label="More stories" size="small" onClick={() => slide(1)} sx={arrow}><ChevronRight /></IconButton>
         </Box>
       </Box>
-      <Box ref={track} sx={{ display: 'grid', gridAutoFlow: 'column', gridAutoColumns: { xs: '85%', sm: 'calc((100% - 20px) / 2)', md: 'calc((100% - 40px) / 3)' }, gap: '20px', overflowX: 'auto', scrollSnapType: 'x mandatory', pt: 0.5, pb: 2, scrollbarWidth: 'none', '& > *': { scrollSnapAlign: 'start' }, '&::-webkit-scrollbar': { display: 'none' } }}>
+      <Box ref={track} sx={{ display: 'grid', gridAutoFlow: 'column', gridAutoColumns: { xs: '85%', sm: 'calc((100% - 20px) / 2)', md: 'calc((100% - 40px) / 3)', xl: 'calc((100% - 60px) / 4)' }, gap: '20px', overflowX: 'auto', scrollSnapType: 'x mandatory', pt: 0.5, pb: 2, scrollbarWidth: 'none', '& > *': { scrollSnapAlign: 'start' }, '&::-webkit-scrollbar': { display: 'none' } }}>
         {stories.map((s) => (
           <Card key={s.url} elevation={0} sx={{ borderRadius: 3, background: '#fff', boxShadow: '0 6px 24px rgba(0,0,0,0.14)', transition: 'transform 0.2s ease, box-shadow 0.2s ease', '&:hover': { transform: 'translateY(-3px)', boxShadow: '0 12px 32px rgba(0,0,0,0.22)' } }}>
             <CardActionArea component="a" href={s.url} target="_blank" rel="noopener noreferrer" sx={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start' }}>

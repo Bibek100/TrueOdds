@@ -11,3 +11,10 @@ code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
     monospace;
 }
+
+/* Pages use the screen on wide monitors instead of leaving empty sides. */
+@media (min-width: 1200px) {
+  .MuiContainer-root.MuiContainer-maxWidthLg {
+    max-width: min(1720px, 92vw);
+  }
+}

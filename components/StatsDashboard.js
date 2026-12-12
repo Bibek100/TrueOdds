@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { onDark } from '../utils/logos';
 import {
   Skeleton, Container, Typography, Box, FormControl, InputLabel, Select, MenuItem,
   CircularProgress, Alert, Card, CardContent, Paper, Fade, Chip
@@ -32,7 +33,7 @@ const theme = createTheme({
   shape: { borderRadius: 4 },
 });
 
-const StatsDashboard = ({ league = "nfl", teamId = null, onLeagueChange }) => {
+const StatsDashboard = ({ league = "nfl", teamId = null, onLeagueChange, onTeamChange }) => {
   const [selectedLeague, setSelectedLeague] = useState(league);
   const [selectedTeam, setSelectedTeam] = useState(null);
   const [teams, setTeams] = useState([]);
@@ -51,10 +52,17 @@ const StatsDashboard = ({ league = "nfl", teamId = null, onLeagueChange }) => {
   useEffect(() => { loadAllTeams(); }, [selectedLeague]);
   // A team in the address (from search) opens that team once the list has loaded.
   useEffect(() => {
-    if (!teamId || league !== selectedLeague) return;
+    if (league !== selectedLeague) return;
+    if (!teamId) { if (selectedTeam) setSelectedTeam(null); return; }
     const team = teams.find((t) => String(t.id) === teamId);
     if (team && team.id !== selectedTeam?.id) setSelectedTeam(team);
   }, [teamId, teams]);
+  // Choosing a team also puts it in the address, so the page can be shared and the back button works.
+  const pickTeam = (team) => {
+    setSelectedTeam(team);
+    if (team && onTeamChange) onTeamChange(selectedLeague, team.id);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
   useEffect(() => { if (selectedTeam && !isSoccer) loadTeamWeeklyStats(); }, [selectedTeam]);
 
   // Load ALL teams from scoreboard, but use rankings for league leaders
@@ -529,7 +537,7 @@ const StatsDashboard = ({ league = "nfl", teamId = null, onLeagueChange }) => {
               {selectedTeam ? leagueLabel : isSoccer ? 'Soccer' : 'American football'}
             </Typography>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1 }}>
-              {selectedTeam?.logo && <Box component="img" src={selectedTeam.logo} alt="" sx={{ width: { xs: 48, md: 60 }, height: { xs: 48, md: 60 }, objectFit: 'contain' }} />}
+              {selectedTeam?.logo && <Box component="img" src={onDark(selectedTeam.logo)} alt="" sx={{ width: { xs: 48, md: 60 }, height: { xs: 48, md: 60 }, objectFit: 'contain' }} />}
               <Typography variant="h3" component="h1" sx={{ color: 'white', fontWeight: 800, letterSpacing: '-0.02em', fontSize: { xs: '1.9rem', md: '2.5rem' } }}>
                 {selectedTeam ? selectedTeam.name : leagueLabel}
               </Typography>
@@ -596,7 +604,7 @@ const StatsDashboard = ({ league = "nfl", teamId = null, onLeagueChange }) => {
                   <Select
                     value={selectedTeam?.id || ""}
                     label="Team"
-                    onChange={e => setSelectedTeam(teams.find(t => t.id === e.target.value))}
+                    onChange={e => pickTeam(teams.find(t => t.id === e.target.value))}
                     disabled={!teams.length}
                     sx={{
                       borderRadius: 2,
@@ -651,7 +659,7 @@ const StatsDashboard = ({ league = "nfl", teamId = null, onLeagueChange }) => {
           {/* Loading State */}
           {loading && (
             <Fade in={true}>
-              <Box role="progressbar" aria-label="Loading teams" sx={{ display: 'grid', gridTemplateColumns: isSoccer ? { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' } : { xs: 'repeat(2, 1fr)', sm: 'repeat(4, 1fr)', md: 'repeat(6, 1fr)', lg: 'repeat(8, 1fr)' }, gap: isSoccer ? 2 : 1.5 }}>
+              <Box role="progressbar" aria-label="Loading teams" sx={{ display: 'grid', gridTemplateColumns: isSoccer ? { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)', xl: 'repeat(4, 1fr)' } : { xs: 'repeat(2, 1fr)', sm: 'repeat(4, 1fr)', md: 'repeat(6, 1fr)', lg: 'repeat(8, 1fr)' }, gap: isSoccer ? 2 : 1.5 }}>
                 {Array.from({ length: isSoccer ? 6 : 16 }, (_, i) => <Skeleton key={i} variant="rounded" height={isSoccer ? 236 : 106} sx={{ bgcolor: 'rgba(255,255,255,0.08)', borderRadius: 3 }} />)}
               </Box>
             </Fade>
@@ -670,7 +678,7 @@ const StatsDashboard = ({ league = "nfl", teamId = null, onLeagueChange }) => {
                 teams={teams}
                 onSelectTeam={(id) => {
                   const team = teams.find(t => t.id === String(id));
-                  if (team) { setSelectedTeam(team); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+                  if (team) pickTeam(team);
                 }}
               />
             ) : selectedTeam ? (
@@ -695,11 +703,11 @@ const StatsDashboard = ({ league = "nfl", teamId = null, onLeagueChange }) => {
                         key={team.id}
                         component="button"
                         type="button"
-                        onClick={() => { setSelectedTeam(team); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                        onClick={() => pickTeam(team)}
                         sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1, p: 1.5, border: '1px solid rgba(255,255,255,0.1)', borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.05)', color: 'white', cursor: 'pointer', font: 'inherit', transition: 'background-color 0.15s ease, border-color 0.15s ease', '&:hover, &:focus-visible': { backgroundColor: 'rgba(74,155,220,0.18)', borderColor: '#4a9bdc', outline: 'none' } }}
                       >
                         {team.logo
-                          ? <Box component="img" src={team.logo} alt="" loading="lazy" sx={{ width: 44, height: 44, objectFit: 'contain' }} />
+                          ? <Box component="img" src={onDark(team.logo)} alt="" loading="lazy" sx={{ width: 44, height: 44, objectFit: 'contain' }} />
                           : <Person sx={{ fontSize: 44, opacity: 0.6 }} />}
                         <Typography sx={{ fontSize: '0.78rem', fontWeight: 600, lineHeight: 1.25, textAlign: 'center' }}>{team.name}</Typography>
                       </Box>
