@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import Ico from './Ico';
 import {
   Card, CardContent, Typography, Box, Grid, LinearProgress,
   Chip, Paper, CircularProgress, Divider, Table, TableBody,
@@ -262,7 +263,7 @@ const UpcomingGameMatchup = ({ gameData, teamId, selectedLeague }) => {
     <Fade in={true} timeout={600}>
       <Card sx={{
         borderRadius: 4,
-        background: 'rgba(255,255,255,0.95)',
+        background: '#fff',
         backdropFilter: 'blur(10px)',
         boxShadow: '0 8px 32px rgba(0,0,0,0.1)',
         border: '1px solid rgba(255,255,255,0.2)'
@@ -422,7 +423,7 @@ const DefensiveStatsComparisonSimple = ({ homeTeam, awayTeam }) => {
     return (
       <Box sx={{ mb: 3 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', mb: 1 }}>
-          <span style={{ fontSize: '1.2rem', marginRight: '8px' }}>{icon}</span>
+          <Ico e={icon} size="1.3rem" />
           <Typography variant="h6" sx={{ fontWeight: 700, color: 'text.primary' }}>
             {label}
           </Typography>
@@ -511,7 +512,7 @@ const DefensiveStatsComparisonSimple = ({ homeTeam, awayTeam }) => {
   return (
     <Paper sx={{ p: 3, mb: 4, borderRadius: 3, background: 'rgba(255,255,255,0.98)' }}>
       <Typography variant="h5" sx={{ fontWeight: 800, mb: 3, textAlign: 'center', color: 'primary.main' }}>
-        🛡️ Defensive Comparison
+        <Ico e="🛡️" />Defensive Comparison
       </Typography>
 
       {/* Passing Defense Comparison */}
@@ -606,7 +607,7 @@ const StatsList = ({ stats }) => {
           <TableRow key={index}>
             <TableCell sx={{ border: 'none', py: 1 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <span>{stat.icon}</span>
+                <Ico e={stat.icon} />
                 <Typography variant="body2" sx={{ fontWeight: 500 }}>
                   {stat.name}
                 </Typography>

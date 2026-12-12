@@ -1,15 +1,20 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
-  Container, Typography, Box, FormControl, InputLabel, Select, MenuItem,
+  Skeleton, Container, Typography, Box, FormControl, InputLabel, Select, MenuItem,
   CircularProgress, Alert, Card, CardContent, Paper, Fade, Chip
 } from "@mui/material";
 import { createTheme, ThemeProvider } from '@mui/material/styles';
 import { Sports, TrendingUp, Person } from "@mui/icons-material";
 import WeeklyTeamStats from "./WeeklyTeamStats";
 import LeagueStatsOverlay from "./LeagueStatsOverlay";
-import RankingsOverlay from "./RankingsOverlay ";
+import RankingsOverlay from "./RankingsOverlay";
 import ESPNApiService from "../services/espnApi";
 import { extractPlayerStatsByCategory } from "../utils/helpers";
+import SoccerTeamView from "./SoccerTeamView";
+import SoccerLeagueView from "./SoccerLeagueView";
+import { SOCCER_LEAGUES, getSoccerTeams } from "../services/espn";
+import { getSnapshot } from "../services/snapshots";
+import NewsSection from "./NewsSection";
 
 // Custom theme
 const theme = createTheme({
@@ -19,14 +24,16 @@ const theme = createTheme({
     background: { default: '#f5f7fa' },
   },
   typography: {
+    fontFamily: 'Inter, "Segoe UI", Roboto, Arial, sans-serif',
+    button: { textTransform: 'none' },
     h3: { fontWeight: 700, color: '#1a202c' },
     h6: { fontWeight: 600 },
   },
-  shape: { borderRadius: 12 },
+  shape: { borderRadius: 4 },
 });
 
-const StatsDashboard = () => {
-  const [selectedLeague, setSelectedLeague] = useState("nfl");
+const StatsDashboard = ({ league = "nfl", teamId = null, onLeagueChange }) => {
+  const [selectedLeague, setSelectedLeague] = useState(league);
   const [selectedTeam, setSelectedTeam] = useState(null);
   const [teams, setTeams] = useState([]);
   const [weeklyData, setWeeklyData] = useState([]);
@@ -34,46 +41,83 @@ const StatsDashboard = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
+  const isSoccer = selectedLeague in SOCCER_LEAGUES;
+  const leagueLabel = isSoccer ? SOCCER_LEAGUES[selectedLeague] : 'NFL';
+
+  // Follow the address bar (back/forward buttons, links from the home page).
+  useEffect(() => {
+    if (league !== selectedLeague) { setSelectedLeague(league); setSelectedTeam(null); setAllTeamsData([]); }
+  }, [league]);
   useEffect(() => { loadAllTeams(); }, [selectedLeague]);
-  useEffect(() => { if (selectedTeam) loadTeamWeeklyStats(); }, [selectedTeam]);
+  // A team in the address (from search) opens that team once the list has loaded.
+  useEffect(() => {
+    if (!teamId || league !== selectedLeague) return;
+    const team = teams.find((t) => String(t.id) === teamId);
+    if (team && team.id !== selectedTeam?.id) setSelectedTeam(team);
+  }, [teamId, teams]);
+  useEffect(() => { if (selectedTeam && !isSoccer) loadTeamWeeklyStats(); }, [selectedTeam]);
 
   // Load ALL teams from scoreboard, but use rankings for league leaders
+  // Each load gets a number; a slow load that finishes after the user has
+  // switched league is ignored instead of overwriting the newer one.
+  const loadNumber = useRef(0);
   const loadAllTeams = async () => {
+    const thisLoad = ++loadNumber.current;
+    const stale = () => thisLoad !== loadNumber.current;
     setLoading(true);
     setError(null);
+    setTeams([]);
     try {
-      console.log("Loading ALL teams from scoreboard...");
+      if (isSoccer) {
+        const soccerTeams = await getSoccerTeams(selectedLeague);
+        if (!stale()) setTeams(soccerTeams);
+        return;
+      }
+      // Fast path: prepared files. Anything missing falls through to live loading.
+      if (selectedLeague === "nfl") {
+        const prepared = await getSnapshot("nfl/teams.json");
+        if (stale()) return;
+        if (prepared?.teams?.length) {
+          setTeams(prepared.teams);
+          setLoading(false);
+          const leaders = await getSnapshot("nfl/leaders.json");
+          if (stale()) return;
+          if (leaders?.teams?.length) { setAllTeamsData(leaders.teams); return; }
+          await loadAllTeamsData(prepared.teams.filter(t => prepared.leaderTeamIds.includes(t.id)));
+          return;
+        }
+      }
       
       // Always load all teams from scoreboard method
       const allTeams = await loadTeamsFromScoreboard();
-      console.log(`Total teams loaded: ${allTeams.length}`);
+      if (stale()) return;
       setTeams(allTeams);
+      // Teams are ready: let the user pick one now. League-leader stats
+      // (many requests) keep loading in the background.
+      setLoading(false);
       
       // Get top 15 teams for league leaders based on rankings
       const top15Teams = await getTop15TeamsForLeaders(allTeams);
+      if (stale()) return;
       await loadAllTeamsData(top15Teams);
       
     } catch (err) {
-      setError("Failed to load teams.");
+      if (!stale()) setError("Failed to load teams.");
       console.error(err);
     } finally {
-      setLoading(false);
+      if (!stale()) setLoading(false);
     }
   };
 
   // Get top 15 teams prioritized by rankings/standings
   const getTop15TeamsForLeaders = async (allTeams) => {
-    console.log("Getting top 15 teams for league leaders...");
-    console.log(allTeams);
     
     if (selectedLeague === "college-football") {
       try {
         const rankingsData = await ESPNApiService.getNCAAFRankings();
-        console.log("Rankings response:", rankingsData);
         
         if (rankingsData && rankingsData.rankings && rankingsData.rankings.length > 0) {
           const firstRanking = rankingsData.rankings[0];
-          console.log("Using ranking for leaders:", firstRanking.name);
           
           if (firstRanking.ranks) {
             const rankedTeamIds = firstRanking.ranks.slice(0, 15).map(rank => rank.team.id);
@@ -87,17 +131,14 @@ const StatsDashboard = () => {
               }
             });
             
-            console.log(`Using ${top15.length} ranked teams for league leaders`);
             return top15;
           }
         }
       } catch (rankingError) {
-        console.log("Rankings not available for leaders, using first 15 alphabetically");
       }
     } else if (selectedLeague === "nfl") {
       try {
         const standingsData = await ESPNApiService.getNFLStandings();
-        console.log("NFL Standings response for leaders:", standingsData);
         
         if (standingsData && standingsData.children) {
           const allNFLTeams = [];
@@ -142,11 +183,9 @@ const StatsDashboard = () => {
             }
           });
           
-          console.log(`Using ${top15.length} top NFL teams by record for league leaders`);
           return top15;
         }
       } catch (standingsError) {
-        console.log("NFL standings not available for leaders, using first 15 alphabetically");
       }
     }
     
@@ -162,7 +201,6 @@ const StatsDashboard = () => {
     // Get teams from multiple weeks (1-5) to capture ALL teams
     for (let week = 1; week <= 15; week++) {
       try {
-        console.log(`Loading teams from week ${week}...`);
         let data;
         
         if (selectedLeague === "college-football") {
@@ -196,7 +234,6 @@ const StatsDashboard = () => {
     
     // Also try to get current week's games
     try {
-      console.log("Loading current week games...");
       let currentData;
       if (selectedLeague === "college-football") {
         currentData = await ESPNApiService.getNCAAFScoreboard();
@@ -230,12 +267,10 @@ const StatsDashboard = () => {
   };
   
   const loadAllTeamsData = async (teamsList) => {
-    console.log("Loading all teams data for league leaders...");
     const allTeamsResults = [];
     
     for (const team of teamsList) {
       try {
-        console.log(`Loading data for ${team.name}...`);
         const teamWeeklyData = await loadTeamDataForLeague(team);
         if (teamWeeklyData.length > 0) {
           allTeamsResults.push({
@@ -319,6 +354,10 @@ const StatsDashboard = () => {
     setError(null);
 
     try {
+      if (selectedLeague === "nfl") {
+        const prepared = await getSnapshot(`nfl/team-${selectedTeam.id}.json`);
+        if (prepared?.weeklyData?.length) { setWeeklyData(prepared.weeklyData); return; }
+      }
       // Fetch team ranking/standing info
       let teamRanking = null;
       let teamRecord = null;
@@ -334,7 +373,6 @@ const StatsDashboard = () => {
             }
           }
         } catch (error) {
-          console.log("Rankings not available for team");
         }
       } else if (selectedLeague === "nfl") {
         try {
@@ -359,7 +397,6 @@ const StatsDashboard = () => {
             }
           }
         } catch (error) {
-          console.log("Standings not available for team");
         }
       }
 
@@ -372,7 +409,6 @@ const StatsDashboard = () => {
           } else {
             data = await ESPNApiService.getNFLScoreboard(week);
           }
-          console.log(data,"data");
           let teamGame = null;
           if (data.events) {
             teamGame = data.events.find(game =>
@@ -382,7 +418,6 @@ const StatsDashboard = () => {
             );
           }
           
-          console.log(teamGame,"teamGame")
           if (teamGame) {
             const competition = teamGame.competitions[0];
             const gameStatus = competition?.status?.type?.state || 'unknown';
@@ -480,48 +515,39 @@ const StatsDashboard = () => {
   return (
     <ThemeProvider theme={theme}>
       <Box sx={{ 
-        minHeight: '100vh',
-        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
         pb: 4
       }}>
-        <Container maxWidth="xl">
+        <Container maxWidth="lg">
           {/* Header Section */}
-          <Box sx={{ pt: 4, pb: 3, textAlign: 'center' }}>
-            <Fade in={true} timeout={1000}>
-              <Box>
-                <Sports sx={{ fontSize: 60, color: 'white', mb: 2 }} />
-                <Typography 
-                  variant="h3" 
-                  sx={{ 
-                    color: 'white',
-                    fontWeight: 800,
-                    textShadow: '2px 2px 4px rgba(0,0,0,0.3)',
-                    mb: 1
-                  }}
-                >
-                  Player Weekly Statistics Dashboard
-                </Typography>
-                <Typography 
-                  variant="h6" 
-                  sx={{ 
-                    color: 'rgba(255,255,255,0.9)',
-                    fontWeight: 400,
-                    textShadow: '1px 1px 2px rgba(0,0,0,0.2)'
-                  }}
-                >
-                  Comprehensive player performance tracking across all weeks
-                </Typography>
+          <Box sx={{ pt: { xs: 3, md: 5 }, pb: 3 }}>
+            {selectedTeam && (
+              <Box component="button" type="button" onClick={() => { setSelectedTeam(null); if (onLeagueChange) onLeagueChange(selectedLeague); }} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, mb: 2, p: 0, border: 0, background: 'none', color: 'rgba(255,255,255,0.78)', font: 'inherit', fontSize: '0.88rem', fontWeight: 600, cursor: 'pointer', '&:hover': { color: 'white' } }}>
+                ← All {leagueLabel} {isSoccer ? 'matches and table' : 'teams'}
               </Box>
-            </Fade>
+            )}
+            <Typography sx={{ color: '#7cc0f2', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', fontSize: '0.75rem', mb: 1 }}>
+              {selectedTeam ? leagueLabel : isSoccer ? 'Soccer' : 'American football'}
+            </Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1 }}>
+              {selectedTeam?.logo && <Box component="img" src={selectedTeam.logo} alt="" sx={{ width: { xs: 48, md: 60 }, height: { xs: 48, md: 60 }, objectFit: 'contain' }} />}
+              <Typography variant="h3" component="h1" sx={{ color: 'white', fontWeight: 800, letterSpacing: '-0.02em', fontSize: { xs: '1.9rem', md: '2.5rem' } }}>
+                {selectedTeam ? selectedTeam.name : leagueLabel}
+              </Typography>
+            </Box>
+            <Typography sx={{ color: 'rgba(255,255,255,0.78)', maxWidth: 640 }}>
+              {selectedTeam
+                ? (isSoccer ? 'Next match with win chances, recent form, every match played and top goal scorers.' : 'Next game with win chance, defensive comparison, every week played and touchdown scorers.')
+                : isSoccer ? 'This week\'s matches with win chances, top scorers and the league table. Pick a team for its full page.' : 'Pick a team for its next matchup, win chance, weekly stat cards and touchdown scorers.'}
+            </Typography>
           </Box>
-          
+
           {/* Controls Section */}
           <Fade in={true} timeout={1200}>
             <Paper sx={{ 
               p: 3, 
               mb: 4, 
               borderRadius: 4,
-              background: 'rgba(255,255,255,0.95)',
+              background: '#fff',
               backdropFilter: 'blur(10px)',
               boxShadow: '0 8px 32px rgba(0,0,0,0.1)',
               border: '1px solid rgba(255,255,255,0.2)'
@@ -534,6 +560,7 @@ const StatsDashboard = () => {
                     label="League"
                     onChange={e => { 
                       setSelectedLeague(e.target.value); 
+                      if (onLeagueChange) onLeagueChange(e.target.value);
                       setSelectedTeam(null); 
                       setAllTeamsData([]);
                     }}
@@ -547,18 +574,20 @@ const StatsDashboard = () => {
                       }
                     }}
                   >
-                    <MenuItem value="college-football">
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <TrendingUp sx={{ fontSize: 20 }} />
-                        NCAAF
-                      </Box>
-                    </MenuItem>
                     <MenuItem value="nfl">
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                         <TrendingUp sx={{ fontSize: 20 }} />
                         NFL
                       </Box>
                     </MenuItem>
+                    {Object.entries(SOCCER_LEAGUES).map(([slug, name]) => (
+                      <MenuItem key={slug} value={slug}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                          <Sports sx={{ fontSize: 20 }} />
+                          {name}
+                        </Box>
+                      </MenuItem>
+                    ))}
                   </Select>
                 </FormControl>
                 
@@ -582,7 +611,9 @@ const StatsDashboard = () => {
                     {teams.map(team => (
                       <MenuItem key={team.id} value={team.id}>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                          <Person sx={{ fontSize: 20, color: 'primary.main' }} />
+                          {team.logo
+                            ? <Box component="img" src={team.logo} alt="" sx={{ width: 22, height: 22, objectFit: 'contain' }} />
+                            : <Person sx={{ fontSize: 20, color: 'primary.main' }} />}
                           {team.rank && <Chip label={`#${team.rank}`} size="small" color="primary" sx={{ mr: 1 }} />}
                           {team.name}
                         </Box>
@@ -591,37 +622,15 @@ const StatsDashboard = () => {
                   </Select>
                 </FormControl>
                 
-                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                  <Chip 
-                    label={`${teams.length} teams loaded`}
-                    color="success"
-                    variant="outlined"
-                    sx={{ fontWeight: 600 }}
-                  />
-                  {allTeamsData.length > 0 && (
-                    <Chip 
-                      label={`${allTeamsData.length} with stats`}
-                      color="primary"
-                      variant="outlined"
-                      sx={{ fontWeight: 600 }}
-                    />
-                  )}
-                </Box>
+                {!isSoccer && (
+                  <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', ml: { md: 'auto' } }}>
+                    <LeagueStatsOverlay allTeamsData={allTeamsData} selectedLeague={selectedLeague} />
+                    <RankingsOverlay selectedLeague={selectedLeague} />
+                  </Box>
+                )}
               </Box>
             </Paper>
           </Fade>
-          
-          {/* League Stats Overlay Component */}
-          <LeagueStatsOverlay 
-            allTeamsData={allTeamsData} 
-            selectedLeague={selectedLeague} 
-          />
-          
-          {/* Rankings Overlay Component */}
-          <RankingsOverlay 
-            selectedLeague={selectedLeague} 
-          />
-        
           
           {/* Error Display */}
           {error && (
@@ -642,28 +651,29 @@ const StatsDashboard = () => {
           {/* Loading State */}
           {loading && (
             <Fade in={true}>
-              <Paper sx={{ 
-                p: 6, 
-                textAlign: 'center',
-                borderRadius: 4,
-                background: 'rgba(255,255,255,0.95)',
-                backdropFilter: 'blur(10px)',
-                boxShadow: '0 8px 32px rgba(0,0,0,0.1)'
-              }}>
-                <CircularProgress size={60} thickness={4} sx={{ mb: 2 }} />
-                <Typography variant="h6" sx={{ fontWeight: 600, color: 'text.secondary' }}>
-                  Loading all teams from multiple weeks...
-                </Typography>
-                <Typography variant="body2" sx={{ color: 'text.secondary', mt: 1 }}>
-                  This may take a moment to ensure we get all teams
-                </Typography>
-              </Paper>
+              <Box role="progressbar" aria-label="Loading teams" sx={{ display: 'grid', gridTemplateColumns: isSoccer ? { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' } : { xs: 'repeat(2, 1fr)', sm: 'repeat(4, 1fr)', md: 'repeat(6, 1fr)', lg: 'repeat(8, 1fr)' }, gap: isSoccer ? 2 : 1.5 }}>
+                {Array.from({ length: isSoccer ? 6 : 16 }, (_, i) => <Skeleton key={i} variant="rounded" height={isSoccer ? 236 : 106} sx={{ bgcolor: 'rgba(255,255,255,0.08)', borderRadius: 3 }} />)}
+              </Box>
             </Fade>
           )}
           
           {/* Main Content */}
           {!loading && (
-            selectedTeam ? (
+            selectedTeam && isSoccer ? (
+              <Box>
+                <SoccerTeamView league={selectedLeague} leagueName={SOCCER_LEAGUES[selectedLeague]} team={selectedTeam} />
+              </Box>
+            ) : isSoccer && !error ? (
+              <SoccerLeagueView
+                league={selectedLeague}
+                leagueName={SOCCER_LEAGUES[selectedLeague]}
+                teams={teams}
+                onSelectTeam={(id) => {
+                  const team = teams.find(t => t.id === String(id));
+                  if (team) { setSelectedTeam(team); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+                }}
+              />
+            ) : selectedTeam ? (
               <Fade in={true} timeout={800}>
                 <Box>
                   <WeeklyTeamStats
@@ -676,32 +686,40 @@ const StatsDashboard = () => {
               </Fade>
             ) : (
               <Fade in={true} timeout={600}>
-                <Card sx={{ 
-                  mt: 4,
-                  borderRadius: 4,
-                  background: 'rgba(255,255,255,0.95)',
-                  backdropFilter: 'blur(10px)',
-                  boxShadow: '0 8px 32px rgba(0,0,0,0.1)',
-                  border: '1px solid rgba(255,255,255,0.2)'
-                }}>
-                  <CardContent sx={{ p: 6, textAlign: 'center' }}>
-                    <Person sx={{ fontSize: 80, color: 'primary.main', mb: 2, opacity: 0.7 }} />
-                    <Typography variant="h4" sx={{ fontWeight: 700, mb: 2, color: 'primary.main' }}>
-                      Select a Team
-                    </Typography>
-                    <Typography variant="h6" sx={{ color: 'text.secondary', maxWidth: 600, mx: 'auto' }}>
-                      Choose from <strong>{teams.length} available teams</strong> to view detailed weekly player statistics
-                    </Typography>
-                    <Box sx={{ mt: 3, display: 'flex', gap: 2, justifyContent: 'center', flexWrap: 'wrap' }}>
-                      <Chip label="📊 Weekly Performance" variant="outlined" />
-                      <Chip label="🏆 Touchdown Rankings" variant="outlined" />
-                      <Chip label="📈 Season Stats" variant="outlined" />
-                    </Box>
-                  </CardContent>
-                </Card>
+                <Box>
+                  <Typography variant="h5" component="h2" sx={{ color: 'white', fontWeight: 800, letterSpacing: '-0.02em', mb: 0.5 }}>All {teams.length} teams</Typography>
+                  <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.78)', mb: 2.5 }}>Open a team to see its next game, win chance and week-by-week stats.</Typography>
+                  <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(4, 1fr)', md: 'repeat(6, 1fr)', lg: 'repeat(8, 1fr)' }, gap: 1.5 }}>
+                    {[...teams].sort((a, b) => a.name.localeCompare(b.name)).map((team) => (
+                      <Box
+                        key={team.id}
+                        component="button"
+                        type="button"
+                        onClick={() => { setSelectedTeam(team); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                        sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1, p: 1.5, border: '1px solid rgba(255,255,255,0.1)', borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.05)', color: 'white', cursor: 'pointer', font: 'inherit', transition: 'background-color 0.15s ease, border-color 0.15s ease', '&:hover, &:focus-visible': { backgroundColor: 'rgba(74,155,220,0.18)', borderColor: '#4a9bdc', outline: 'none' } }}
+                      >
+                        {team.logo
+                          ? <Box component="img" src={team.logo} alt="" loading="lazy" sx={{ width: 44, height: 44, objectFit: 'contain' }} />
+                          : <Person sx={{ fontSize: 44, opacity: 0.6 }} />}
+                        <Typography sx={{ fontSize: '0.78rem', fontWeight: 600, lineHeight: 1.25, textAlign: 'center' }}>{team.name}</Typography>
+                      </Box>
+                    ))}
+                  </Box>
+                </Box>
               </Fade>
             )
           )}
+          <Box sx={{ mt: 5 }}>
+            <NewsSection
+              league={selectedLeague}
+              title={`Latest ${isSoccer ? SOCCER_LEAGUES[selectedLeague] : "NFL"} stories`}
+            />
+            <NewsSection
+              league={selectedLeague}
+              title={`${isSoccer ? SOCCER_LEAGUES[selectedLeague] : "NFL"} videos and highlights`}
+              videos
+            />
+          </Box>
         </Container>
       </Box>
     </ThemeProvider>

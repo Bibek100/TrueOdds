@@ -1,5 +1,11 @@
 import axios from 'axios';
 
+// The NFL season that started in the autumn runs into January and February.
+function currentSeasonYear() {
+  const now = new Date();
+  return now.getMonth() < 7 ? now.getFullYear() - 1 : now.getFullYear();
+}
+
 const ESPN_BASE_URL = 'https://site.api.espn.com/apis/site/v2/sports/football';
 
 class ESPNApiService {
@@ -39,7 +45,6 @@ class ESPNApiService {
       if (queryString) url += `?${queryString}`;
 
       const response = await axios.get(url);           
-      console.log(response.data);
       return response.data;
     } catch (error) {
       console.error('Error fetching NFL scoreboard:', error);
@@ -51,9 +56,7 @@ class ESPNApiService {
   async getNCAAFRankings() {
     try {
       const url = `${ESPN_BASE_URL}/college-football/rankings`;
-      console.log(url,"ranking")
       const response = await axios.get(url);
-      console.log('NCAAF Rankings response:', response.data);
       return response.data;
     } catch (error) {
       console.error('Error fetching NCAAF rankings:', error);
@@ -65,11 +68,9 @@ class ESPNApiService {
   // Get NFL Standings
   async getNFLStandings() {
     try {
-      const url = `${ESPN_BASE_URL}/nfl/standings`;
-            console.log(url,"standing")
+      const url = 'https://site.api.espn.com/apis/v2/sports/football/nfl/standings?level=3';
 
       const response = await axios.get(url);
-      console.log('NFL Standings response:', response.data);
       return response.data;
     } catch (error) {
       console.error('Error fetching NFL standings:', error);
@@ -90,7 +91,7 @@ class ESPNApiService {
   }
 
   // Get NFL team season statistics (offensive and defensive)
-  async getNFLTeamStats(teamId, year = 2025, seasonType = 2) {
+  async getNFLTeamStats(teamId, year = currentSeasonYear(), seasonType = 2) {
     try {
       const url = `https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/${year}/types/${seasonType}/teams/${teamId}/statistics/0`;
       const response = await axios.get(url);
@@ -114,7 +115,7 @@ class ESPNApiService {
   }
 
   // Get team schedule to calculate defensive stats
-  async getNFLTeamSchedule(teamId, year = 2025) {
+  async getNFLTeamSchedule(teamId, year = currentSeasonYear()) {
     try {
       const url = `https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/${teamId}/schedule?season=${year}`;
       const response = await axios.get(url);
@@ -126,7 +127,7 @@ class ESPNApiService {
   }
 
   // Calculate defensive passing and rushing yards allowed per game
-  async calculateDefensiveYardsAllowed(teamId, year = 2025) {
+  async calculateDefensiveYardsAllowed(teamId, year = currentSeasonYear()) {
     try {
       const schedule = await this.getNFLTeamSchedule(teamId, year);
 
@@ -200,7 +201,7 @@ class ESPNApiService {
   }
 
   // Get all NFL teams for ranking calculations
-  async getAllNFLTeams(year = 2025) {
+  async getAllNFLTeams(year = currentSeasonYear()) {
     try {
       const url = `https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams?limit=32`;
       const response = await axios.get(url);
@@ -218,11 +219,9 @@ class ESPNApiService {
   // Calculate rankings for defensive stats across all teams
   async calculateDefensiveRankings(homeTeamId, awayTeamId) {
     try {
-      console.log('Calculating defensive rankings for matchup...');
 
       // Get all NFL teams
       const allTeams = await this.getAllNFLTeams();
-      console.log(`Found ${allTeams.length} NFL teams`);
 
       // Calculate defensive stats for all teams
       const allDefensiveStats = [];

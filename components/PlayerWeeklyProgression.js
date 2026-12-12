@@ -1,4 +1,6 @@
 import React from 'react';
+import { Accordion, AccordionSummary, AccordionDetails } from '@mui/material';
+import { ExpandMore } from '@mui/icons-material';
 import {
   Card, CardContent, Typography, Box, Table, TableBody,
   TableRow, TableCell, TableHead
@@ -82,11 +84,14 @@ const PlayerWeeklyProgression = ({ weeklyData, teamName }) => {
   if (filteredPlayers.length === 0) return null;
 
   return (
-    <Card sx={{ mt: 4, borderRadius: 3, background: 'white', boxShadow: 2 }}>
-      <CardContent sx={{ p: 3 }}>
-        <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>
-          Player Weekly Stats
-        </Typography>
+    <Accordion disableGutters elevation={0} sx={{ mt: 4, borderRadius: '12px !important', background: 'white', '&:before': { display: 'none' } }}>
+      <AccordionSummary expandIcon={<ExpandMore />} sx={{ px: 3 }}>
+        <Box>
+          <Typography variant="h6" sx={{ fontWeight: 700 }}>Player numbers, week by week</Typography>
+          <Typography variant="body2" color="text.secondary">Yards and touchdowns for each regular scorer in every game so far.</Typography>
+        </Box>
+      </AccordionSummary>
+      <AccordionDetails sx={{ px: 3, pb: 3 }}>
 
         <Box sx={{ overflowX: 'auto' }}>
           <Table size="small">
@@ -128,8 +133,8 @@ const PlayerWeeklyProgression = ({ weeklyData, teamName }) => {
             </TableBody>
           </Table>
         </Box>
-      </CardContent>
-    </Card>
+      </AccordionDetails>
+    </Accordion>
   );
 };
 

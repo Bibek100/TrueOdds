@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import Ico from './Ico';
 import { 
   Button, Dialog, DialogTitle, DialogContent, DialogActions, 
   Grid, Paper, Typography, Box, Chip, CircularProgress, Table, 
@@ -38,7 +39,6 @@ const RankingsOverlay = ({ selectedLeague }) => {
 
   const loadCollegeRankings = async () => {
     const rankingsData = await ESPNApiService.getNCAAFRankings();
-    console.log(rankingsData);
     
     if (rankingsData && rankingsData.rankings && rankingsData.rankings.length > 0) {
       const firstRanking = rankingsData.rankings[0];
@@ -154,20 +154,19 @@ const RankingsOverlay = ({ selectedLeague }) => {
   return (
     <>
       {/* Rankings Button - NOW WORKS FOR BOTH LEAGUES */}
-      <Box sx={{ position: 'fixed', right: 20, top: '50%', transform: 'translateY(-50%)', zIndex: 1000 }}>
+      <Box sx={{ display: 'inline-flex' }}>
         <Button
-          variant="contained"
+          variant="outlined"
           startIcon={<EmojiEvents />}
           onClick={() => setOverlayOpen(true)}
           sx={{
-            backgroundColor: '#ffa726',
-            '&:hover': { backgroundColor: '#ff9800' },
-            borderRadius: '25px',
-            px: 3,
-            py: 1.5,
-            fontSize: '14px',
-            fontWeight: 'bold',
-            boxShadow: 3
+            borderColor: '#c5d9ec',
+            color: '#1f6fb8',
+            backgroundColor: '#fff',
+            '&:hover': { backgroundColor: '#eaf4fd', borderColor: '#4a9bdc' },
+            px: 2,
+            py: 1,
+            fontWeight: 700
           }}
         >
           {selectedLeague === 'college-football' ? 'Top 25 Rankings' : 'Top 16 Standings'}
@@ -240,10 +239,10 @@ const RankingsOverlay = ({ selectedLeague }) => {
                               fontSize: '0.9rem'
                             }}
                           />
-                          {selectedLeague === 'college-football' && team.rank <= 4 && <Box sx={{ fontSize: '1.2rem' }}>🏆</Box>}
-                          {selectedLeague === 'college-football' && team.rank === 5 && <Box sx={{ fontSize: '1.2rem' }}>⭐</Box>}
-                          {selectedLeague === 'nfl' && team.rank <= 7 && <Box sx={{ fontSize: '1.2rem' }}>🏆</Box>}
-                          {selectedLeague === 'nfl' && team.rank > 7 && team.rank <= 14 && <Box sx={{ fontSize: '1.2rem' }}>🎯</Box>}
+                          {selectedLeague === 'college-football' && team.rank <= 4 && <Ico e="🏆" />}
+                          {selectedLeague === 'college-football' && team.rank === 5 && <Ico e="⭐" />}
+                          {selectedLeague === 'nfl' && team.rank <= 7 && <Ico e="🏆" />}
+                          {selectedLeague === 'nfl' && team.rank > 7 && team.rank <= 14 && <Ico e="🎯" />}
                         </Box>
                       </TableCell>
                       
@@ -319,13 +318,13 @@ const RankingsOverlay = ({ selectedLeague }) => {
               {selectedLeague === 'college-football' ? (
                 <>
                   <Chip 
-                    icon={<Box sx={{ fontSize: '1rem' }}>🏆</Box>} 
+                    icon={<Ico e="🏆" />} 
                     label="College Football Playoff" 
                     variant="outlined" 
                     color="warning"
                   />
                   <Chip 
-                    icon={<Box sx={{ fontSize: '1rem' }}>⭐</Box>} 
+                    icon={<Ico e="⭐" />} 
                     label="Top 5" 
                     variant="outlined" 
                     color="success"
@@ -344,13 +343,13 @@ const RankingsOverlay = ({ selectedLeague }) => {
               ) : (
                 <>
                   <Chip 
-                    icon={<Box sx={{ fontSize: '1rem' }}>🏆</Box>} 
+                    icon={<Ico e="🏆" />} 
                     label="Playoff Leaders" 
                     variant="outlined" 
                     color="warning"
                   />
                   <Chip 
-                    icon={<Box sx={{ fontSize: '1rem' }}>🎯</Box>} 
+                    icon={<Ico e="🎯" />} 
                     label="Wild Card" 
                     variant="outlined" 
                     color="success"

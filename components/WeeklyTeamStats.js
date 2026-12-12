@@ -1,4 +1,5 @@
 import React from "react";
+import Ico from './Ico';
 import {
   Card, CardContent, Typography, Box, Divider, Table, TableHead, TableBody,
   TableRow, TableCell, Chip, Paper, Fade
@@ -10,7 +11,7 @@ import PlayerWeeklyProgression from "./PlayerWeeklyProgression";
 
 // Match the parent theme
 const theme = createTheme({
-  shape: { borderRadius: 12 },
+  shape: { borderRadius: 4 },
 });
 
 const WeeklyTeamStats = ({ weeklyData, teamName, selectedLeague, teamId }) => {
@@ -83,15 +84,8 @@ const WeeklyTeamStats = ({ weeklyData, teamName, selectedLeague, teamId }) => {
 
       {/* Team Header with Ranking and Record */}
       <Fade in={true} timeout={500}>
-        <Card sx={{
-          mb: 4,
-          borderRadius: 4,
-          background: 'linear-gradient(135deg, rgba(25, 118, 210, 0.95) 0%, rgba(13, 71, 161, 0.95) 100%)',
-          backdropFilter: 'blur(10px)',
-          boxShadow: '0 8px 32px rgba(0,0,0,0.2)',
-          border: '2px solid rgba(255,255,255,0.3)'
-        }}>
-          <CardContent sx={{ p: 3 }}>
+        <Card elevation={0} sx={{ mb: 2.5, background: 'transparent', boxShadow: 'none' }}>
+          <CardContent sx={{ p: 0, '&:last-child': { pb: 0 } }}>
             <Box sx={{
               display: 'flex',
               alignItems: 'center',
@@ -100,12 +94,8 @@ const WeeklyTeamStats = ({ weeklyData, teamName, selectedLeague, teamId }) => {
               gap: 2
             }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                <Typography variant="h3" sx={{
-                  fontWeight: 800,
-                  color: 'white',
-                  textShadow: '2px 2px 4px rgba(0,0,0,0.3)'
-                }}>
-                  {teamName}
+                <Typography variant="h5" component="h2" sx={{ fontWeight: 800, color: 'white', letterSpacing: '-0.02em' }}>
+                  Week by week
                 </Typography>
               </Box>
 
@@ -113,34 +103,14 @@ const WeeklyTeamStats = ({ weeklyData, teamName, selectedLeague, teamId }) => {
                 {teamRanking && (
                   <Chip
                     label={`Ranked #${teamRanking}`}
-                    sx={{
-                      backgroundColor: 'rgba(255, 193, 7, 0.95)',
-                      color: '#000',
-                      fontWeight: 800,
-                      fontSize: '1.1rem',
-                      px: 2,
-                      py: 3,
-                      '& .MuiChip-label': {
-                        px: 2
-                      }
-                    }}
+                    sx={{ backgroundColor: 'rgba(255,255,255,0.1)', color: 'white', border: '1px solid rgba(255,255,255,0.18)', fontWeight: 700 }}
                   />
                 )}
 
                 {teamRecord && (
                   <Chip
                     label={`Record: ${teamRecord}`}
-                    sx={{
-                      backgroundColor: 'rgba(255,255,255,0.95)',
-                      color: '#1976d2',
-                      fontWeight: 800,
-                      fontSize: '1.1rem',
-                      px: 2,
-                      py: 3,
-                      '& .MuiChip-label': {
-                        px: 2
-                      }
-                    }}
+                    sx={{ backgroundColor: 'rgba(255,255,255,0.1)', color: 'white', border: '1px solid rgba(255,255,255,0.18)', fontWeight: 700 }}
                   />
                 )}
               </Box>
@@ -161,7 +131,7 @@ const WeeklyTeamStats = ({ weeklyData, teamName, selectedLeague, teamId }) => {
             <Card sx={{
               minWidth: 340, maxWidth: 360, flex: "0 0 auto",
               borderRadius: 4,
-              background: 'rgba(255,255,255,0.95)',
+              background: '#fff',
               backdropFilter: 'blur(10px)',
               boxShadow: '0 8px 32px rgba(0,0,0,0.1)',
               border: '1px solid rgba(255,255,255,0.2)',
@@ -239,21 +209,21 @@ const WeeklyTeamStats = ({ weeklyData, teamName, selectedLeague, teamId }) => {
                 <Box sx={{ '& > *:not(:last-child)': { mb: 2 } }}>
                   <Box>
                     <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#1976d2', mb: 1 }}>
-                      🎯 Passing
+                      <Ico e="🎯" />Passing
                     </Typography>
                     <PlayersTable data={week.passing} statType="passing" />
                   </Box>
                   
                   <Box>
                     <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#2e7d32', mb: 1 }}>
-                      🏃 Rushing
+                      <Ico e="🏃" />Rushing
                     </Typography>
                     <PlayersTable data={week.rushing} statType="rushing" />
                   </Box>
                   
                   <Box>
                     <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#ed6c02', mb: 1 }}>
-                      🙌 Receiving
+                      <Ico e="🙌" />Receiving
                     </Typography>
                     <PlayersTable data={week.receiving} statType="receiving" />
                   </Box>
@@ -272,7 +242,7 @@ const WeeklyTeamStats = ({ weeklyData, teamName, selectedLeague, teamId }) => {
         <Card sx={{ 
           mt: 4,
           borderRadius: 4,
-          background: 'rgba(255,255,255,0.95)',
+          background: '#fff',
           backdropFilter: 'blur(10px)',
           boxShadow: '0 8px 32px rgba(0,0,0,0.1)',
           border: '1px solid rgba(255,255,255,0.2)'
@@ -282,13 +252,13 @@ const WeeklyTeamStats = ({ weeklyData, teamName, selectedLeague, teamId }) => {
               fontWeight: 800, 
               mb: 3, 
               textAlign: 'center',
-              background: 'linear-gradient(45deg, #667eea, #764ba2)',
+              background: 'linear-gradient(45deg, #4a9bdc, #1f6fb8)',
               backgroundClip: 'text',
               color: 'transparent',
               WebkitBackgroundClip: 'text',
               WebkitTextFillColor: 'transparent'
             }}>
-              🏆 {teamName} Top Touchdown Scorers
+              <Ico e="🏆" />{teamName} Top Touchdown Scorers
             </Typography>
             <Typography variant="subtitle1" sx={{ 
               textAlign: 'center', 
@@ -325,9 +295,9 @@ const WeeklyTeamStats = ({ weeklyData, teamName, selectedLeague, teamId }) => {
                       }}>
                         <TableCell>
                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                            {index === 0 && <span style={{ fontSize: '1.5rem' }}>🥇</span>}
-                            {index === 1 && <span style={{ fontSize: '1.5rem' }}>🥈</span>}
-                            {index === 2 && <span style={{ fontSize: '1.5rem' }}>🥉</span>}
+                            {index === 0 && <Ico e="🥇" size={26} />}
+                            {index === 1 && <Ico e="🥈" size={26} />}
+                            {index === 2 && <Ico e="🥉" size={26} />}
                             <Typography sx={{ fontWeight: index < 3 ? 700 : 500, fontSize: '1rem' }}>
                               #{index + 1}
                             </Typography>

@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import Ico from './Ico';
 import { 
   Button, Dialog, DialogTitle, DialogContent, DialogActions, 
   Grid, Paper, Typography, Box, Chip, CircularProgress, Table, 
@@ -176,9 +177,9 @@ const LeagueStatsOverlay = ({ allTeamsData, selectedLeague }) => {
             }}>
               <TableCell sx={{ padding: '4px 8px' }}>
                 <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                  {index === 0 && '🥇'}
-                  {index === 1 && '🥈'}
-                  {index === 2 && '🥉'}
+                  {index === 0 && <Ico e="🥇" />}
+                  {index === 1 && <Ico e="🥈" />}
+                  {index === 2 && <Ico e="🥉" />}
                   <Typography sx={{ ml: index < 3 ? 1 : 0, fontWeight: index === 0 ? 'bold' : 'normal' }}>
                     #{index + 1}
                   </Typography>
@@ -223,20 +224,19 @@ const LeagueStatsOverlay = ({ allTeamsData, selectedLeague }) => {
   return (
     <>
       {/* League Stats Overview Button */}
-      <Box sx={{ position: 'fixed', right: 20, top: '40%', transform: 'translateY(-50%)', zIndex: 1000 }}>
+      <Box sx={{ display: 'inline-flex' }}>
         <Button
-          variant="contained"
+          variant="outlined"
           startIcon={<Assessment />}
           onClick={() => setOverlayOpen(true)}
           sx={{
-            backgroundColor: '#ff6b35',
-            '&:hover': { backgroundColor: '#e55a2b' },
-            borderRadius: '25px',
-            px: 3,
-            py: 1.5,
-            fontSize: '14px',
-            fontWeight: 'bold',
-            boxShadow: 3
+            borderColor: '#c5d9ec',
+            color: '#1f6fb8',
+            backgroundColor: '#fff',
+            '&:hover': { backgroundColor: '#eaf4fd', borderColor: '#4a9bdc' },
+            px: 2,
+            py: 1,
+            fontWeight: 700
           }}
         >
           League Leaders
@@ -267,7 +267,7 @@ const LeagueStatsOverlay = ({ allTeamsData, selectedLeague }) => {
                   title="Passing Yards Leaders"
                   leaders={seasonLeaders.passingYards}
                   statType="Yards"
-                  icon={<span>🎯</span>}
+                  icon={<Ico e="🎯" />}
                   color="#e3f2fd"
                 />
               </Grid>
@@ -277,7 +277,7 @@ const LeagueStatsOverlay = ({ allTeamsData, selectedLeague }) => {
                   title="Passing TDs Leaders"
                   leaders={seasonLeaders.passingTDs}
                   statType="TDs"
-                  icon={<span>🎯</span>}
+                  icon={<Ico e="🎯" />}
                   color="#fce4ec"
                 />
               </Grid>
@@ -287,7 +287,7 @@ const LeagueStatsOverlay = ({ allTeamsData, selectedLeague }) => {
                   title="Rushing Yards Leaders"
                   leaders={seasonLeaders.rushingYards}
                   statType="Yards"
-                  icon={<span>🏃</span>}
+                  icon={<Ico e="🏃" />}
                   color="#e8f5e8"
                 />
               </Grid>
@@ -297,7 +297,7 @@ const LeagueStatsOverlay = ({ allTeamsData, selectedLeague }) => {
                   title="Rushing TDs Leaders"
                   leaders={seasonLeaders.rushingTDs}
                   statType="TDs"
-                  icon={<span>🏈</span>}
+                  icon={<Ico e="🏈" />}
                   color="#e8f5e8"
                 />
               </Grid>
@@ -307,7 +307,7 @@ const LeagueStatsOverlay = ({ allTeamsData, selectedLeague }) => {
                   title="Receiving Yards Leaders"
                   leaders={seasonLeaders.receivingYards}
                   statType="Yards"
-                  icon={<span>🙌</span>}
+                  icon={<Ico e="🙌" />}
                   color="#fff3e0"
                 />
               </Grid>
@@ -317,7 +317,7 @@ const LeagueStatsOverlay = ({ allTeamsData, selectedLeague }) => {
                   title="Receiving TDs Leaders"
                   leaders={seasonLeaders.receivingTDs}
                   statType="TDs"
-                  icon={<span>🎯</span>}
+                  icon={<Ico e="🎯" />}
                   color="#fff3e0"
                 />
               </Grid>
@@ -327,7 +327,7 @@ const LeagueStatsOverlay = ({ allTeamsData, selectedLeague }) => {
                   title="Combined TDs Leaders (Rush + Rec)"
                   leaders={seasonLeaders.combinedTDs}
                   statType="TDs"
-                  icon={<span>🔥</span>}
+                  icon={<Ico e="🔥" />}
                   color="#f3e5f5"
                 />
               </Grid>

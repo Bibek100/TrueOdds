@@ -1,0 +1,49 @@
+# Runs the prepared-data job and publishes its output to the "data" branch,
+# which the site reads. The branch always holds a single commit so the
+# repository does not grow with every run.
+name: Prepared data
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: prepared-data
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Restore the previous data (finished games are reused)
+        run: |
+          mkdir out
+          if git ls-remote --exit-code origin data >/dev/null 2>&1; then
+            git fetch --depth=1 origin data
+            git archive FETCH_HEAD | tar -x -C out
+          fi
+
+      - name: Build the data files
+        run: node scripts/snapshot.mjs out
+
+      - name: Publish to the data branch
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd out
+          [ -n "$(ls -A .)" ] || { echo "nothing to publish"; exit 0; }
+          git init -q -b data
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Prepared data"
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
