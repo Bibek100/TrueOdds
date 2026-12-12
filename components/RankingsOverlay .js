@@ -38,6 +38,7 @@ const RankingsOverlay = ({ selectedLeague }) => {
 
   const loadCollegeRankings = async () => {
     const rankingsData = await ESPNApiService.getNCAAFRankings();
+    console.log(rankingsData);
     
     if (rankingsData && rankingsData.rankings && rankingsData.rankings.length > 0) {
       const firstRanking = rankingsData.rankings[0];

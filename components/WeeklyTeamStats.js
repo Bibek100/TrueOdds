@@ -6,6 +6,7 @@ import {
 import { createTheme } from '@mui/material/styles';
 import PlayersTable from "./PlayersTable";
 import UpcomingGameMatchup from "./UpcomingGameMatchup";
+import PlayerWeeklyProgression from "./PlayerWeeklyProgression";
 
 // Match the parent theme
 const theme = createTheme({
@@ -262,6 +263,9 @@ const WeeklyTeamStats = ({ weeklyData, teamName, selectedLeague, teamId }) => {
           </Fade>
         ))}
       </Box>
+
+      {/* Player Weekly Progression */}
+      <PlayerWeeklyProgression weeklyData={weeklyData} teamName={teamName} />
 
       {/* Top Touchdown Scorers Section */}
       <Fade in={true} timeout={1000}>
