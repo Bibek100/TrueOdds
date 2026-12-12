@@ -2,6 +2,7 @@ import React from 'react';
 import { Box, Button, Container, Link, Typography } from '@mui/material';
 import { SOCCER_LEAGUES } from '../services/espn';
 import SearchBox from './SearchBox';
+import { RACE_PAGES } from './RaceTabs';
 import { APP_NAME } from '../brand';
 
 // Coaxis Sports Hub colours: near-black with a sky-blue glow.
@@ -24,7 +25,7 @@ export function NavBar({ league, page, onHome, onOpenLeague, onSearchPick }) {
     ['Home', !league && !page, onHome],
     ['NFL', league === 'nfl', () => onOpenLeague('nfl')],
     ['Soccer', league in SOCCER_LEAGUES, () => onOpenLeague(league in SOCCER_LEAGUES ? league : 'eng.1')],
-    ['Race to 1,000', page === 'race-to-1000' || page === 'assist-race', () => { window.location.hash = '#/race-to-1000'; }],
+    ['Races & records', RACE_PAGES.includes(page), () => { window.location.hash = '#/race-to-1000'; }],
     ['Track record', page === 'accuracy', () => { window.location.hash = '#/accuracy'; }],
     ['How it works', page === 'how-it-works', () => { window.location.hash = '#/how-it-works'; }],
   ];

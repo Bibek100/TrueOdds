@@ -2,7 +2,7 @@
 
 Stats, form and bookmaker odds in one place, turned into plain win chances.
 
-Live site: https://bibek100.github.io/NFLBetingAssistant/
+Live site: https://bibek100.github.io/TrueOdds/
 
 ## What it does
 

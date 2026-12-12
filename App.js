@@ -7,7 +7,10 @@ import LegalPage from './components/LegalPage';
 import AccuracyPage from './components/AccuracyPage';
 import HowItWorksPage from './components/HowItWorksPage';
 import LegendsPage from './components/LegendsPage';
-import AssistRacePage from './components/AssistRacePage';
+import AssistCareerPage from './components/AssistCareerPage';
+import SeasonLeadersPage from './components/SeasonLeadersPage';
+import NflRecordsPage from './components/NflRecordsPage';
+import NflSeasonLeadersPage from './components/NflSeasonLeadersPage';
 import { NavBar, Footer, PAGE_BACKGROUND } from './components/SiteChrome';
 import { SOCCER_LEAGUES } from './services/espn';
 
@@ -38,7 +41,7 @@ const theme = createTheme({
 });
 
 const legalFromHash = () => {
-  const m = window.location.hash.match(/^#\/(privacy|terms|accuracy|how-it-works|race-to-1000|assist-race)$/);
+  const m = window.location.hash.match(/^#\/(privacy|terms|accuracy|how-it-works|race-to-1000|road-to-500|season-leaders|nfl-records|nfl-season-leaders)$/);
   return m ? m[1] : null;
 };
 
@@ -60,7 +63,7 @@ function App() {
         <NavBar league={league} page={legal} onHome={() => go('#/')} onOpenLeague={(l) => go(`#/league/${l}`)} onSearchPick={(o) => go(o.type === 'team' ? `#/league/${o.league}/team/${o.id}` : `#/league/${o.league}`)} />
         {league
           ? <StatsDashboard league={league} teamId={teamId} onLeagueChange={(l) => go(`#/league/${l}`)} onTeamChange={(l, id) => { window.location.hash = `#/league/${l}/team/${id}`; }} />
-          : legal === 'accuracy' ? <AccuracyPage /> : legal === 'race-to-1000' ? <LegendsPage /> : legal === 'assist-race' ? <AssistRacePage /> : legal === 'how-it-works' ? <HowItWorksPage onOpenLeague={(l) => go(`#/league/${l}`)} /> : legal ? <LegalPage page={legal} /> : <HomePage onOpenLeague={(l) => go(`#/league/${l}`)} />}
+          : legal === 'accuracy' ? <AccuracyPage /> : legal === 'race-to-1000' ? <LegendsPage /> : legal === 'road-to-500' ? <AssistCareerPage /> : legal === 'season-leaders' ? <SeasonLeadersPage /> : legal === 'nfl-records' ? <NflRecordsPage /> : legal === 'nfl-season-leaders' ? <NflSeasonLeadersPage /> : legal === 'how-it-works' ? <HowItWorksPage onOpenLeague={(l) => go(`#/league/${l}`)} /> : legal ? <LegalPage page={legal} /> : <HomePage onOpenLeague={(l) => go(`#/league/${l}`)} />}
         <Footer />
       </div>
     </ThemeProvider>

@@ -1,7 +1,7 @@
 // Prepared data files written by scripts/snapshot.mjs and published to the
 // repository's "data" branch. Every reader falls back to live requests when
 // a file is missing or too old, so the site keeps working if the job stops.
-const BASE = (process.env.REACT_APP_DATA_BASE || 'https://raw.githubusercontent.com/Bibek100/NFLBetingAssistant/data').replace(/\/$/, '');
+const BASE = (process.env.REACT_APP_DATA_BASE || 'https://raw.githubusercontent.com/Bibek100/TrueOdds/data').replace(/\/$/, '');
 const MAX_AGE_MS = 6 * 60 * 60 * 1000;
 
 const cache = new Map();

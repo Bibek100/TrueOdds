@@ -8,6 +8,7 @@ const WIKIDATA = 'https://www.wikidata.org/w/api.php';
 const ESPN = 'https://site.web.api.espn.com/apis';
 const PAGE = 'List of footballers with 500 or more goals';
 export const TARGET = 1000;
+export const ASSIST_TARGET = 500;
 
 // Well-known current players who are not yet on the 500-goal list. Their totals
 // are read from the career statistics tables on their own Wikipedia pages.
@@ -225,9 +226,81 @@ async function addSeason(player) {
     if (!id) return;
     const { athlete } = await (await fetch(`${ESPN}/common/v3/sports/soccer/all/athletes/${id}`)).json();
     const stat = (name) => (athlete?.statsSummary?.statistics || []).find((s) => s.name === name)?.value ?? null;
+    player.espnId = id;
     player.team = athlete?.team?.displayName || null;
     player.season = { label: (athlete?.statsSummary?.displayName || '').replace(/ Stats$/, ''), goals: stat('totalGoals'), assists: stat('goalAssists'), shots: stat('totalShots') };
   } catch { /* the page works without this season's numbers */ }
+}
+
+// Pre-season and exhibition club matches are left out of career records.
+const EXHIBITION = /^club\.friendly|joan_gamper|champs_cup|audi_cup|emirates_cup|preseason|all_star|trofeo|legends/i;
+const CORE = 'https://sports.core.api.espn.com/v2/sports/soccer';
+
+// A player's whole career as ESPN recorded it: one entry per competition and
+// season with matches, goals and assists. Seasons already held from an earlier
+// run are reused unless they are recent enough to still be changing.
+export async function fetchCareer(espnId, held = {}, pool = 6) {
+  const thisYear = new Date().getFullYear();
+  const log = await (await fetch(`${CORE}/athletes/${espnId}/statisticslog?limit=300`)).json();
+  const jobs = [];
+  (log.entries || []).forEach((entry) => (entry.statistics || []).filter((st) => st.type === 'total' && st.statistics?.$ref).forEach((st) => {
+    const m = st.statistics.$ref.match(/leagues\/([^/]+)\/seasons\/(\d+)\/types\/(\d+)/);
+    if (m && !EXHIBITION.test(m[1])) jobs.push({ key: `${m[1]} ${m[2]} ${m[3]}`, league: m[1], year: Number(m[2]), ref: st.statistics.$ref.replace('http://', 'https://') });
+  }));
+  const seasons = {};
+  let next = 0;
+  let failed = 0;
+  await Promise.all(Array.from({ length: pool }, async () => {
+    while (next < jobs.length) {
+      const job = jobs[next++];
+      if (held[job.key] && job.year < thisYear - 1) { seasons[job.key] = held[job.key]; continue; }
+      try {
+        const d = await (await fetch(job.ref)).json();
+        const stat = {};
+        (d.splits?.categories || []).forEach((c) => c.stats.forEach((x) => { stat[x.name] = x.value; }));
+        seasons[job.key] = [stat.appearances || 0, stat.totalGoals || 0, stat.goalAssists || 0];
+      } catch { if (held[job.key]) seasons[job.key] = held[job.key]; else failed++; }
+    }
+  }));
+  // An incomplete read would understate the totals, so it is not used.
+  if (failed > 0 || jobs.length === 0) return null;
+  const byYear = {};
+  let matches = 0, goals = 0, assists = 0;
+  Object.entries(seasons).forEach(([key, [m, g, a]]) => {
+    const [league, year] = key.split(' ');
+    // European club seasons are filed under the year they start; they are counted in the year they end.
+    const calendar = /^(fifa|conmebol|concacaf|usa|uefa\.euro|afc\.cup|caf\.nations|bra|arg|mex|jpn)\b/.test(league) ? Number(year) : Number(year) + 1;
+    byYear[calendar] = (byYear[calendar] || 0) + a;
+    matches += m; goals += g; assists += a;
+  });
+  return { matches, goals, assists, byYear, seasons };
+}
+
+// ESPN did not record assists in every league and season. A league season
+// counts as not recorded for a player only when two things agree: the player
+// has no assist at all from eight or more matches, and the league's own leader
+// list for that season is not a full one (a top scorer under 15 goals or a top
+// provider under 6 assists). Returns how many matches that covers, so the page
+// can say the total is a minimum. `cache` is kept
+// between runs because a finished season never changes.
+export async function assistCoverage(career, cache = {}) {
+  const thisYear = new Date().getFullYear();
+  let untracked = 0;
+  const years = [];
+  for (const [key, [matches, , assists]] of Object.entries(career.seasons || {})) {
+    const [league, year] = key.split(' ');
+    if (matches < 8 || assists > 0 || Number(year) >= thisYear - 1 || !/^[a-z]{3}\.1$/.test(league)) continue;
+    const id = `${league} ${year}`;
+    if (cache[id] === undefined) {
+      try {
+        const d = await (await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${league}/statistics?season=${year}`)).json();
+        const top = (name) => (d.stats || []).find((c) => c.name === name)?.leaders?.[0]?.value || 0;
+        cache[id] = top('goalsLeaders') >= 15 && top('assistsLeaders') >= 6 ? 1 : 0;
+      } catch { continue; }
+    }
+    if (cache[id] === 0) { untracked += matches; years.push(Number(year)); }
+  }
+  return { untracked, untrackedYears: [...new Set(years)].sort((a, b) => a - b) };
 }
 
 // extended adds the popular players below 500 goals: about four large extra

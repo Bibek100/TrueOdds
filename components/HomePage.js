@@ -1,28 +1,20 @@
 import React from 'react';
 import Ico from './Ico';
-import { Box, Button, Chip, Container, Fade, Paper, Typography } from '@mui/material';
+import { Box, Button, Chip, Container, Typography } from '@mui/material';
 import { APP_NAME } from '../brand';
 import { SOCCER_LEAGUES } from '../services/espn';
 import NewsSection from './NewsSection';
-import RaceTeaser from './RaceTeaser';
-
-const EXAMPLE = [
-  ['Arsenal', '-160', '61.5%', '59.1%'],
-  ['Draw', '+310', '24.4%', '23.4%'],
-  ['Bournemouth', '+450', '18.2%', '17.5%'],
-];
+import HomeCarousel from './HomeCarousel';
+import HeroMatch from './HeroMatch';
 
 export default function HomePage({ onOpenLeague }) {
-  return (
-    <Box sx={{ pb: 2 }}>
-      <Container maxWidth="lg">
-        <Fade in timeout={800}>
-          <Box sx={{ pt: { xs: 5, md: 9 }, pb: { xs: 6, md: 9 }, display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1.15fr 0.85fr' }, gap: { xs: 4, md: 7 }, alignItems: 'center' }}>
+  const intro = (
+          <Box sx={{ height: '100%', p: { xs: 3, md: 6 }, borderRadius: 3, border: '1px solid rgba(255,255,255,0.1)', background: 'radial-gradient(900px 420px at 20% 0%, rgba(74,155,220,0.26), transparent 70%), linear-gradient(180deg, #101d33 0%, #0b1424 100%)', display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1.15fr 0.85fr' }, gap: { xs: 4, md: 7 }, alignItems: 'center' }}>
             <Box>
               <Typography sx={{ color: '#7cc0f2', fontWeight: 700, fontSize: '0.8rem', letterSpacing: '0.12em', textTransform: 'uppercase', mb: 2 }}>
                 NFL · Champions League · Europe's top five leagues
               </Typography>
-              <Typography variant="h2" component="h1" sx={{ color: 'white', fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.08, mb: 2.5, fontSize: { xs: '2.3rem', md: '3.5rem' } }}>
+              <Typography variant="h2" component="h1" sx={{ color: 'white', fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.08, mb: 2.5, fontSize: { xs: '2.3rem', md: '3.5rem' }, maxWidth: 620, textWrap: 'balance' }}>
                 The real win chance behind every price.
               </Typography>
               <Typography sx={{ color: 'rgba(255,255,255,0.88)', maxWidth: 540, mb: 4, lineHeight: 1.55, fontSize: { xs: '1.05rem', md: '1.2rem' } }}>
@@ -41,33 +33,29 @@ export default function HomePage({ onOpenLeague }) {
                   <Chip key={slug} label={name} size="small" onClick={() => onOpenLeague(slug)} sx={{ fontWeight: 600, color: 'rgba(255,255,255,0.95)', border: '1px solid rgba(255,255,255,0.35)', backgroundColor: 'rgba(255,255,255,0.08)', '&:hover': { backgroundColor: 'rgba(255,255,255,0.22)' } }} />
                 ))}
               </Box>
+              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5, mt: 3.5, maxWidth: 620 }}>
+                {[
+                  ['#/race-to-1000', 'Race to 1,000 goals', 'Ronaldo or Messi: who gets there first?'],
+                  ['#/road-to-500', 'Road to 500 assists', 'Career assists: who is closest to 500?'],
+                ].map(([href, title, text]) => (
+                  <Box key={href} component="a" href={href} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, p: 1.75, borderRadius: 2.5, textDecoration: 'none', color: 'white', border: '1px solid rgba(124,192,242,0.45)', backgroundColor: 'rgba(74,155,220,0.14)', transition: 'background-color 0.15s ease, border-color 0.15s ease', '&:hover, &:focus-visible': { backgroundColor: 'rgba(74,155,220,0.28)', borderColor: '#7cc0f2', outline: 'none' } }}>
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography sx={{ fontWeight: 800, fontSize: '0.98rem', lineHeight: 1.25 }}>{title}</Typography>
+                      <Typography sx={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.78)', lineHeight: 1.35 }}>{text}</Typography>
+                    </Box>
+                    <Box component="span" aria-hidden="true" sx={{ ml: 'auto', fontSize: '1.3rem', color: '#7cc0f2', lineHeight: 1 }}>→</Box>
+                  </Box>
+                ))}
+              </Box>
             </Box>
 
-            <Paper elevation={0} sx={{ borderRadius: 3, background: '#fff', boxShadow: '0 24px 60px rgba(0,0,0,0.28)', p: { xs: 2.5, md: 3.5 } }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2.5 }}>
-                <Typography sx={{ fontWeight: 800 }}>Arsenal v Bournemouth</Typography>
-                <Chip label="Example" size="small" sx={{ fontWeight: 700, color: '#1565c0', backgroundColor: '#e3f0fb' }} />
-              </Box>
-              {EXAMPLE.map(([name, price, , fair], i) => (
-                <Box key={name} sx={{ mb: 2.25 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, mb: 0.75 }}>
-                    <Typography sx={{ fontWeight: 700, flex: 1 }}>{name}</Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>{price}</Typography>
-                    <Typography sx={{ fontWeight: 800, width: 62, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{fair}</Typography>
-                  </Box>
-                  <Box sx={{ height: 8, borderRadius: 4, backgroundColor: '#e6eef7', overflow: 'hidden' }}>
-                    <Box sx={{ height: '100%', width: fair, borderRadius: 4, background: i === 0 ? 'linear-gradient(90deg, #4a9bdc 0%, #1f6fb8 100%)' : '#a9cdec' }} />
-                  </Box>
-                </Box>
-              ))}
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', pt: 1.5, borderTop: '1px solid #e6eef7' }}>
-                Bookmaker prices add up to 104.1%. With the margin removed, the win chances add up to 100%.
-              </Typography>
-            </Paper>
+            <HeroMatch onOpenLeague={onOpenLeague} />
           </Box>
-        </Fade>
-
-        <RaceTeaser />
+  );
+  return (
+    <Box sx={{ pb: 2 }}>
+      <Container maxWidth="lg">
+        <HomeCarousel intro={intro} />
 
         <NewsSection league="nfl" title="Trending NFL stories" />
         <NewsSection league="soccer" title="Trending soccer stories" />

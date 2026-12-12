@@ -12,7 +12,7 @@ const fmt = (n) => (n === null || n === undefined ? '–' : n.toLocaleString('en
 const perMatch = (p) => (p.matches ? p.goals / p.matches : null);
 const matchesLeft = (p) => (perMatch(p) && p.goals < TARGET ? Math.ceil((TARGET - p.goals) / perMatch(p)) : null);
 
-function Photo({ player, size }) {
+export function Photo({ player, size }) {
   const [failed, setFailed] = React.useState(false);
   const initials = player.name.split(' ').map((w) => w[0]).slice(0, 2).join('');
   return player.photo && !failed
@@ -79,17 +79,19 @@ function ChartTip({ left, top, flip, title, text }) {
 }
 
 const W = 920, H = 460, L = 56, R = 36, T = 30, B = 46;
-const yOf = (goals) => T + (1 - goals / TARGET) * (H - T - B);
+const yAt = (value, target) => T + (1 - value / target) * (H - T - B);
+const yOf = (goals) => yAt(goals, TARGET);
 
-function Axes({ x, minAge, maxAge }) {
+function Axes({ x, minAge, maxAge, target = TARGET }) {
+  const yOf = (v) => yAt(v, target);
   const ticks = [];
   for (let a = Math.ceil(minAge / 4) * 4; a <= maxAge; a += 4) ticks.push(a);
   return (
     <>
-      {[0, 250, 500, 750, 1000].map((g) => (
+      {[0, 0.25, 0.5, 0.75, 1].map((f) => f * target).map((g) => (
         <g key={g}>
-          <line x1={L} x2={W - R} y1={yOf(g)} y2={yOf(g)} stroke={g === TARGET ? '#7cc0f2' : 'rgba(255,255,255,0.1)'} strokeWidth={g === TARGET ? 1.5 : 1} strokeDasharray={g === TARGET ? '6 5' : undefined} />
-          <text x={L - 10} y={yOf(g) + 4} textAnchor="end" fontSize="12" fill="rgba(255,255,255,0.6)">{g.toLocaleString('en-US')}</text>
+          <line x1={L} x2={W - R} y1={yOf(g)} y2={yOf(g)} stroke={g === target ? '#7cc0f2' : 'rgba(255,255,255,0.1)'} strokeWidth={g === target ? 1.5 : 1} strokeDasharray={g === target ? '6 5' : undefined} />
+          <text x={L - 10} y={yOf(g) + 4} textAnchor="end" fontSize="12" fill="rgba(255,255,255,0.6)">{Math.round(g).toLocaleString('en-US')}</text>
         </g>
       ))}
       {ticks.map((a) => <text key={a} x={x(a)} y={H - B + 22} textAnchor="middle" fontSize="12" fill="rgba(255,255,255,0.6)">{a}</text>)}
@@ -152,13 +154,14 @@ function AgeChart({ players }) {
 }
 
 // How each player's total grew: goals scored by the end of the year they turned each age.
-function CareerChart({ players }) {
+export function CareerChart({ players, target = TARGET, yearly = (p) => p.byYear, label = 'Career goals at each age', include = (p) => p.active, feature = null }) {
+  const yOf = (v) => yAt(v, target);
   const [hover, setHover] = React.useState(null);
   const thisYear = new Date().getFullYear();
-  const lines = players.filter((p) => p.active && p.byYear && p.born).map((p) => {
+  const lines = players.filter((p) => include(p) && yearly(p) && p.born).map((p) => {
     const birth = Number(p.born.slice(0, 4));
     const years = {};
-    Object.entries(p.byYear).forEach(([y, g]) => { const year = Math.min(Number(y), thisYear); years[year] = (years[year] || 0) + g; });
+    Object.entries(yearly(p)).forEach(([y, g]) => { const year = Math.min(Number(y), thisYear); years[year] = (years[year] || 0) + g; });
     let total = 0;
     const points = Object.keys(years).map(Number).sort((a, b) => a - b).map((year) => { total += years[year]; return { age: year - birth, goals: total }; });
     return { player: p, points, last: points[points.length - 1] };
@@ -169,7 +172,7 @@ function CareerChart({ players }) {
   const x = (age) => L + ((age - minAge) / (maxAge - minAge)) * (W - L - R);
   // Featured from the start: the two highest totals and the three best of the players aged 27 or under.
   const byGoals = [...lines].sort((a, b) => b.last.goals - a.last.goals);
-  const featured = new Set([...byGoals.slice(0, 2), ...byGoals.filter((l) => l.player.age <= 27).slice(0, 2), ...[...lines].sort((a, b) => a.player.age - b.player.age).slice(0, 1)].map((l) => l.player.title));
+  const featured = feature ? new Set(lines.filter((l) => feature(l.player)).map((l) => l.player.title)) : new Set([...byGoals.slice(0, 2), ...byGoals.filter((l) => l.player.age <= 27).slice(0, 2), ...[...lines].sort((a, b) => a.player.age - b.player.age).slice(0, 1)].map((l) => l.player.title));
   const path = (l) => l.points.map((pt, i) => `${i ? 'L' : 'M'}${x(pt.age).toFixed(1)} ${yOf(pt.goals).toFixed(1)}`).join(' ');
   const strong = (l) => featured.has(l.player.title) || hover === l.player.title;
   const shown = lines.find((l) => l.player.title === hover);
@@ -177,16 +180,17 @@ function CareerChart({ players }) {
   return (
     <Box sx={{ ...panel, p: { xs: 1.5, md: 3 }, mb: 7 }}>
       <Box sx={{ position: 'relative' }} onMouseLeave={() => setHover(null)}>
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Career goals at each age" style={{ display: 'block', width: '100%', height: 'auto' }}>
-          <Axes x={x} minAge={minAge} maxAge={maxAge} />
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} style={{ display: 'block', width: '100%', height: 'auto' }}>
+          <Axes x={x} minAge={minAge} maxAge={maxAge} target={target} />
           {ordered.map((l) => <path key={l.player.title} d={path(l)} fill="none" stroke={l.player.title === hover ? '#fff' : strong(l) ? BLUE : 'rgba(255,255,255,0.16)'} strokeWidth={strong(l) ? 2.5 : 1.5} strokeLinejoin="round" strokeLinecap="round" />)}
-          {ordered.filter(strong).map((l) => (
+          {/* Every line ends in the player's face; the featured ones are larger and named. */}
+          {ordered.map((l) => (
             <g key={l.player.title}>
-              <Face player={l.player} cx={x(l.last.age)} cy={yOf(l.last.goals)} r={l.player.title === hover ? 16 : 13} ring={l.player.title === hover ? '#fff' : BLUE} />
-              <text x={x(l.last.age) - 19} y={yOf(l.last.goals) - 12} textAnchor="end" fontSize="13" fontWeight="700" fill="#fff">{l.player.name.split(' ').slice(-1)[0]}</text>
+              <Face player={l.player} cx={x(l.last.age)} cy={yOf(l.last.goals)} r={l.player.title === hover ? 16 : strong(l) ? 13 : 9} ring={l.player.title === hover ? '#fff' : strong(l) ? BLUE : 'rgba(255,255,255,0.4)'} />
+              {strong(l) && <text x={x(l.last.age) - 19} y={yOf(l.last.goals) - 12} textAnchor="end" fontSize="13" fontWeight="700" fill="#fff">{l.player.name.split(' ').slice(-1)[0]}</text>}
             </g>
           ))}
-          {lines.map((l) => <path key={l.player.title} d={path(l)} fill="none" stroke="transparent" strokeWidth="16" tabIndex={0} aria-label={`${l.player.name}: ${l.last.goals} goals by age ${l.last.age}`} onMouseEnter={() => setHover(l.player.title)} onFocus={() => setHover(l.player.title)} onBlur={() => setHover(null)} onClick={() => setHover(l.player.title)} style={{ cursor: 'pointer', outline: 'none' }} />)}
+          {lines.map((l) => <path key={l.player.title} d={path(l)} fill="none" stroke="transparent" strokeWidth="16" tabIndex={0} aria-label={`${l.player.name}: ${l.last.goals} by age ${l.last.age}`} onMouseEnter={() => setHover(l.player.title)} onFocus={() => setHover(l.player.title)} onBlur={() => setHover(null)} onClick={() => setHover(l.player.title)} style={{ cursor: 'pointer', outline: 'none' }} />)}
         </svg>
         {shown && <ChartTip left={`${(x(shown.last.age) / W) * 100}%`} top={`${(yOf(shown.last.goals) / H) * 100}%`} flip title={shown.player.name} text={[25, 30, 35].map((age) => { const pt = [...shown.points].reverse().find((q) => q.age <= age); return pt && shown.last.age >= age ? `${pt.goals} by ${age}` : null; }).filter(Boolean).concat(`${shown.last.goals} now`).join(' · ')} />}
       </Box>
@@ -309,13 +313,13 @@ export default function LegendsPage() {
             {contenders.map((p) => <Contender key={p.title} player={p} />)}
           </Box>
 
-          <Typography component="h2" sx={{ fontWeight: 800, color: 'white', letterSpacing: '-0.02em', fontSize: { xs: '1.4rem', md: '1.75rem' } }}>Goals by age</Typography>
-          <Typography sx={{ ...muted, fontSize: '0.9rem', mb: 2.5 }}>Every active player on the list. The higher a dot sits for its age, the further ahead of the others that player is. The dashed line is 1,000.</Typography>
-          <AgeChart players={players} />
-
           <Typography component="h2" sx={{ fontWeight: 800, color: 'white', letterSpacing: '-0.02em', fontSize: { xs: '1.4rem', md: '1.75rem' } }}>Goals at every age</Typography>
           <Typography sx={{ ...muted, fontSize: '0.9rem', mb: 2.5, maxWidth: 820 }}>How each total was built, year by year. A steeper line means faster scoring; a line above another at the same age means that player was ahead at that point in his career. Point at a line to pick out one player.</Typography>
           <CareerChart players={players} />
+
+          <Typography component="h2" sx={{ fontWeight: 800, color: 'white', letterSpacing: '-0.02em', fontSize: { xs: '1.4rem', md: '1.75rem' } }}>Where everyone stands today</Typography>
+          <Typography sx={{ ...muted, fontSize: '0.9rem', mb: 2.5 }}>Every active player on the list. The higher a dot sits for its age, the further ahead of the others that player is. The dashed line is 1,000.</Typography>
+          <AgeChart players={players} />
 
           <Box sx={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2, mb: 2 }}>
             <Box>
