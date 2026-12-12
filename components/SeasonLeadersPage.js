@@ -127,7 +127,7 @@ export default function SeasonLeadersPage() {
       )}
 
       {rows.length > 0 && <Typography component="h2" sx={{ fontWeight: 800, color: 'white', letterSpacing: '-0.02em', fontSize: { xs: '1.4rem', md: '1.75rem' }, mb: 2 }}>Every season in one competition</Typography>}
-      <ToggleButtonGroup size="small" exclusive value={league} onChange={(_, v) => v && setLeague(v)} aria-label="Competition" sx={{ flexWrap: 'wrap', mb: 3, '& .MuiToggleButton-root': { color: 'rgba(255,255,255,0.75)', borderColor: 'rgba(255,255,255,0.2)', fontWeight: 700, px: 2, textTransform: 'none', '&.Mui-selected, &.Mui-selected:hover': { color: '#06101c', backgroundColor: BLUE } } }}>
+      <ToggleButtonGroup size="small" exclusive value={league} onChange={(_, v) => v && setLeague(v)} aria-label="Competition" sx={{ mb: 3, flexWrap: { xs: 'nowrap', md: 'wrap' }, overflowX: { xs: 'auto', md: 'visible' }, maxWidth: '100%', scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' }, '& .MuiToggleButton-root': { flexShrink: 0, whiteSpace: 'nowrap', color: 'rgba(255,255,255,0.75)', borderColor: 'rgba(255,255,255,0.2)', fontWeight: 700, px: 2, textTransform: 'none', '&.Mui-selected, &.Mui-selected:hover': { color: '#06101c', backgroundColor: BLUE } } }}>
         {Object.entries(SOCCER_LEAGUES).map(([slug, name]) => <ToggleButton key={slug} value={slug}>{name}</ToggleButton>)}
       </ToggleButtonGroup>
 

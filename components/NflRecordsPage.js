@@ -9,7 +9,7 @@ const eyebrow = { color: '#7cc0f2', fontWeight: 700, letterSpacing: '0.12em', te
 const muted = { color: 'rgba(255,255,255,0.7)' };
 const panel = { borderRadius: 3, border: '1px solid rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.04)' };
 const h2 = { fontWeight: 800, color: 'white', letterSpacing: '-0.02em', fontSize: { xs: '1.4rem', md: '1.75rem' } };
-const toggles = { flexWrap: 'wrap', '& .MuiToggleButton-root': { color: 'rgba(255,255,255,0.75)', borderColor: 'rgba(255,255,255,0.2)', fontWeight: 700, px: 2, textTransform: 'none', '&.Mui-selected, &.Mui-selected:hover': { color: '#06101c', backgroundColor: BLUE } } };
+const toggles = { flexWrap: { xs: 'nowrap', md: 'wrap' }, overflowX: { xs: 'auto', md: 'visible' }, maxWidth: '100%', scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' }, '& .MuiToggleButton-root': { flexShrink: 0, whiteSpace: 'nowrap', color: 'rgba(255,255,255,0.75)', borderColor: 'rgba(255,255,255,0.2)', fontWeight: 700, px: 2, textTransform: 'none', '&.Mui-selected, &.Mui-selected:hover': { color: '#06101c', backgroundColor: BLUE } } };
 const fmt = (n) => (n === null || n === undefined ? '–' : n.toLocaleString('en-US'));
 const ageOf = (born) => (born ? Math.floor((Date.now() - new Date(born).getTime()) / (365.2425 * 24 * 60 * 60 * 1000)) : null);
 

@@ -83,7 +83,7 @@ export default function NflSeasonLeadersPage() {
           </Box>
 
           <Typography component="h2" sx={{ ...h2, mb: 2 }}>Every season in one category</Typography>
-          <ToggleButtonGroup size="small" exclusive value={category.key} onChange={(_, v) => v && setKey(v)} aria-label="Category" sx={{ flexWrap: 'wrap', mb: 3, '& .MuiToggleButton-root': { color: 'rgba(255,255,255,0.75)', borderColor: 'rgba(255,255,255,0.2)', fontWeight: 700, px: 2, textTransform: 'none', '&.Mui-selected, &.Mui-selected:hover': { color: '#06101c', backgroundColor: BLUE } } }}>
+          <ToggleButtonGroup size="small" exclusive value={category.key} onChange={(_, v) => v && setKey(v)} aria-label="Category" sx={{ mb: 3, flexWrap: { xs: 'nowrap', md: 'wrap' }, overflowX: { xs: 'auto', md: 'visible' }, maxWidth: '100%', scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' }, '& .MuiToggleButton-root': { flexShrink: 0, whiteSpace: 'nowrap', color: 'rgba(255,255,255,0.75)', borderColor: 'rgba(255,255,255,0.2)', fontWeight: 700, px: 2, textTransform: 'none', '&.Mui-selected, &.Mui-selected:hover': { color: '#06101c', backgroundColor: BLUE } } }}>
             {categories.map((c) => <ToggleButton key={c.key} value={c.key}>{c.label}</ToggleButton>)}
           </ToggleButtonGroup>
           <Box sx={{ ...panel, px: { xs: 1.5, md: 2.5 }, py: 0.5, mb: 3 }}>

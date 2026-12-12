@@ -34,15 +34,15 @@ export function NavBar({ league, page, onHome, onOpenLeague, onSearchPick }) {
       <Container maxWidth="lg" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: { xs: 'wrap', md: 'nowrap' }, columnGap: 2, rowGap: 1, py: 1 }}>
         <Box onClick={onHome} sx={{ display: 'flex', alignItems: 'center', gap: 1, cursor: 'pointer', color: 'white', minWidth: 0 }}>
           <Box component="img" src={`${process.env.PUBLIC_URL}/coaxis-logo.png`} alt="Coaxis Sports Hub" sx={{ width: 40, height: 40, objectFit: 'contain' }} />
-          <Box sx={{ display: { xs: 'none', sm: 'block' }, lineHeight: 1 }}>
+          <Box sx={{ lineHeight: 1 }}>
             <Typography sx={{ fontWeight: 800, fontSize: '1.05rem', letterSpacing: '-0.01em', whiteSpace: 'nowrap', lineHeight: 1.15 }}>{APP_NAME}</Typography>
-            <Typography sx={{ fontSize: '0.68rem', fontWeight: 600, color: 'rgba(255,255,255,0.6)', whiteSpace: 'nowrap', lineHeight: 1.15 }}>by Coaxis Sports Hub</Typography>
+            <Typography sx={{ display: { xs: 'none', sm: 'block' }, fontSize: '0.68rem', fontWeight: 600, color: 'rgba(255,255,255,0.6)', whiteSpace: 'nowrap', lineHeight: 1.15 }}>by Coaxis Sports Hub</Typography>
           </Box>
         </Box>
-        <Box sx={{ order: { xs: 3, md: 0 }, width: { xs: '100%', md: 280 }, ml: { md: 'auto' } }}>
+        <Box sx={{ order: { xs: 2, md: 0 }, flex: { xs: 1, md: 'none' }, minWidth: 0, width: { md: 280 }, ml: { md: 'auto' } }}>
           <SearchBox onPick={onSearchPick} />
         </Box>
-        <Box component="nav" sx={{ display: 'flex', gap: 0.5, overflowX: 'auto', scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' } }}>
+        <Box component="nav" sx={{ display: 'flex', gap: 0.5, overflowX: 'auto', order: { xs: 4, md: 0 }, width: { xs: '100%', md: 'auto' }, scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' }, maskImage: { xs: 'linear-gradient(90deg, #000 88%, transparent)', md: 'none' } }}>
           {links.map(([label, active, onClick]) => (
             <Button key={label} size="small" onClick={onClick} aria-current={active ? 'page' : undefined} sx={{ color: 'white', fontWeight: 700, px: { xs: 1, sm: 2 }, whiteSpace: 'nowrap', flexShrink: 0, borderRadius: 2, backgroundColor: active ? 'rgba(74,155,220,0.28)' : 'transparent', '&:hover': { backgroundColor: 'rgba(255,255,255,0.14)' } }}>
               {label}
