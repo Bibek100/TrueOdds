@@ -5,8 +5,7 @@ import {
 } from "@mui/material";
 import { createTheme, ThemeProvider } from '@mui/material/styles';
 import WeeklyTeamStats from "./WeeklyTeamStats";
-import LeagueStatsOverlay from "./LeagueStatsOverlay";
-import RankingsOverlay from "./RankingsOverlay";
+import NflLeaders from "./NflLeaders";
 import ESPNApiService from "../services/espnApi";
 import { extractPlayerStatsByCategory } from "../utils/helpers";
 import SoccerTeamView from "./SoccerTeamView";
@@ -38,7 +37,6 @@ const StatsDashboard = ({ league = "nfl", teamId = null, onLeagueChange, onTeamC
   const [selectedTeam, setSelectedTeam] = useState(null);
   const [teams, setTeams] = useState([]);
   const [weeklyData, setWeeklyData] = useState([]);
-  const [allTeamsData, setAllTeamsData] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -47,7 +45,7 @@ const StatsDashboard = ({ league = "nfl", teamId = null, onLeagueChange, onTeamC
 
   // Follow the address bar (back/forward buttons, links from the home page).
   useEffect(() => {
-    if (league !== selectedLeague) { setSelectedLeague(league); setSelectedTeam(null); setAllTeamsData([]); }
+    if (league !== selectedLeague) { setSelectedLeague(league); setSelectedTeam(null); }
   }, [league]);
   useEffect(() => { loadAllTeams(); }, [selectedLeague]);
   // A team in the address (from search) opens that team once the list has loaded.
@@ -87,118 +85,20 @@ const StatsDashboard = ({ league = "nfl", teamId = null, onLeagueChange, onTeamC
         if (stale()) return;
         if (prepared?.teams?.length) {
           setTeams(prepared.teams);
-          setLoading(false);
-          const leaders = await getSnapshot("nfl/leaders.json");
-          if (stale()) return;
-          if (leaders?.teams?.length) { setAllTeamsData(leaders.teams); return; }
-          await loadAllTeamsData(prepared.teams.filter(t => prepared.leaderTeamIds.includes(t.id)));
           return;
         }
       }
-      
+
       // Always load all teams from scoreboard method
       const allTeams = await loadTeamsFromScoreboard();
       if (stale()) return;
       setTeams(allTeams);
-      // Teams are ready: let the user pick one now. League-leader stats
-      // (many requests) keep loading in the background.
-      setLoading(false);
-      
-      // Get top 15 teams for league leaders based on rankings
-      const top15Teams = await getTop15TeamsForLeaders(allTeams);
-      if (stale()) return;
-      await loadAllTeamsData(top15Teams);
-      
     } catch (err) {
       if (!stale()) setError("Failed to load teams.");
       console.error(err);
     } finally {
       if (!stale()) setLoading(false);
     }
-  };
-
-  // Get top 15 teams prioritized by rankings/standings
-  const getTop15TeamsForLeaders = async (allTeams) => {
-    
-    if (selectedLeague === "college-football") {
-      try {
-        const rankingsData = await ESPNApiService.getNCAAFRankings();
-        
-        if (rankingsData && rankingsData.rankings && rankingsData.rankings.length > 0) {
-          const firstRanking = rankingsData.rankings[0];
-          
-          if (firstRanking.ranks) {
-            const rankedTeamIds = firstRanking.ranks.slice(0, 15).map(rank => rank.team.id);
-            
-            // Find these teams in our allTeams list
-            const top15 = [];
-            rankedTeamIds.forEach(teamId => {
-              const team = allTeams.find(t => t.id === teamId);
-              if (team) {
-                top15.push(team);
-              }
-            });
-            
-            return top15;
-          }
-        }
-      } catch (rankingError) {
-      }
-    } else if (selectedLeague === "nfl") {
-      try {
-        const standingsData = await ESPNApiService.getNFLStandings();
-        
-        if (standingsData && standingsData.children) {
-          const allNFLTeams = [];
-          
-          // Extract all teams from standings
-          standingsData.children.forEach(conference => {
-            if (conference.children) {
-              conference.children.forEach(division => {
-                if (division.standings && division.standings.entries) {
-                  division.standings.entries.forEach(teamEntry => {
-                    const wins = parseInt(teamEntry.stats.find(s => s.name === 'wins')?.value || 0);
-                    const losses = parseInt(teamEntry.stats.find(s => s.name === 'losses')?.value || 0);
-                    const winPct = parseFloat(teamEntry.stats.find(s => s.name === 'winPercent')?.value || 0);
-                    
-                    allNFLTeams.push({
-                      id: teamEntry.team.id,
-                      name: teamEntry.team.displayName,
-                      winPct: winPct,
-                      wins: wins
-                    });
-                  });
-                }
-              });
-            }
-          });
-          
-          // Sort by win percentage, then by wins
-          const sortedNFLTeams = allNFLTeams.sort((a, b) => {
-            if (b.winPct !== a.winPct) return b.winPct - a.winPct;
-            return b.wins - a.wins;
-          });
-          
-          // Get top 15 team IDs
-          const top15TeamIds = sortedNFLTeams.slice(0, 15).map(team => team.id);
-          
-          // Find these teams in our allTeams list
-          const top15 = [];
-          top15TeamIds.forEach(teamId => {
-            const team = allTeams.find(t => t.id === teamId);
-            if (team) {
-              top15.push(team);
-            }
-          });
-          
-          return top15;
-        }
-      } catch (standingsError) {
-      }
-    }
-    
-    // Fallback: return first 15 teams alphabetically
-    return allTeams.slice(0, 15);
   };
 
   // Original scoreboard loading method (unchanged)
@@ -274,88 +174,6 @@ const StatsDashboard = ({ league = "nfl", teamId = null, onLeagueChange, onTeamC
     return teamList.sort((a, b) => a.name.localeCompare(b.name));
   };
   
-  const loadAllTeamsData = async (teamsList) => {
-    const allTeamsResults = [];
-    
-    for (const team of teamsList) {
-      try {
-        const teamWeeklyData = await loadTeamDataForLeague(team);
-        if (teamWeeklyData.length > 0) {
-          allTeamsResults.push({
-            teamName: team.name,
-            teamId: team.id,
-            weeklyData: teamWeeklyData
-          });
-        }
-      } catch (error) {
-        console.error(`Error loading data for ${team.name}:`, error);
-      }
-    }
-    
-    setAllTeamsData(allTeamsResults);
-  };
-
-  const loadTeamDataForLeague = async (team) => {
-    const weeklyStats = [];
-    
-    for (let week = 1; week <= 15; week++) {
-      try {
-        let data;
-        if (selectedLeague === "college-football") {
-          data = await ESPNApiService.getNCAAFScoreboard(null, week);
-        } else {
-          data = await ESPNApiService.getNFLScoreboard(week);
-        }
-        
-        let teamGame = null;
-        if (data.events) {
-          teamGame = data.events.find(game =>
-            game.competitions &&
-            game.competitions[0] &&
-            game.competitions[0].competitors.some(competitor => competitor.team.id === team.id)
-          );
-        }
-        
-        if (teamGame) {
-          const competition = teamGame.competitions[0];
-          const gameStatus = competition?.status?.type?.state || 'unknown';
-
-          // Only load stats for completed games
-          if (gameStatus === 'post') {
-            const gameData = await ESPNApiService.getGameSummary(selectedLeague, teamGame.id);
-            const statGroups = extractPlayerStatsByCategory(gameData, team.id);
-            const teamCompetitor = competition.competitors.find(c => c.team.id === team.id);
-            const opponent = competition.competitors.find(c => c.team.id !== team.id);
-
-            // Extract score and result
-            const teamScore = teamCompetitor?.score || "0";
-            const opponentScore = opponent?.score || "0";
-            const gameResult = teamCompetitor?.winner ? "W" : (opponent?.winner ? "L" : "T");
-
-            weeklyStats.push({
-              week: week,
-              gameId: teamGame.id,
-              gameStatus: gameStatus,
-              opponent: opponent ? opponent.team.abbreviation : "Unknown",
-              opponentName: opponent ? opponent.team.displayName : "Unknown",
-              date: teamGame.date,
-              teamScore: teamScore,
-              opponentScore: opponentScore,
-              result: gameResult,
-              passing: statGroups.passing || [],
-              rushing: statGroups.rushing || [],
-              receiving: statGroups.receiving || [],
-            });
-          }
-        }
-      } catch (error) {
-        console.error(`Error loading week ${week} for ${team.name}:`, error);
-      }
-    }
-    
-    return weeklyStats;
-  };
-
   const loadTeamWeeklyStats = async () => {
     if (!selectedTeam) return;
     setLoading(true);
@@ -538,17 +356,11 @@ const StatsDashboard = ({ league = "nfl", teamId = null, onLeagueChange, onTeamC
               <Typography variant="h3" component="h1" sx={{ color: 'white', fontWeight: 800, letterSpacing: '-0.02em', fontSize: { xs: '1.9rem', md: '2.5rem' } }}>
                 {selectedTeam ? selectedTeam.name : leagueLabel}
               </Typography>
-              {!isSoccer && (
-                <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', ml: { md: 'auto' } }}>
-                  <LeagueStatsOverlay allTeamsData={allTeamsData} selectedLeague={selectedLeague} />
-                  <RankingsOverlay selectedLeague={selectedLeague} />
-                </Box>
-              )}
             </Box>
             <Typography sx={{ color: 'rgba(255,255,255,0.78)', maxWidth: 640 }}>
               {selectedTeam
                 ? (isSoccer ? 'Next match with win chances, recent form, every match played and top goal scorers.' : 'Next game with win chance, both teams compared, every week played and touchdown scorers.')
-                : isSoccer ? 'This week\'s matches with win chances, top scorers and the league table. Pick a team for its full page.' : 'This week\'s games with win chances, then every team by division. Pick a team for its full page.'}
+                : isSoccer ? 'This week\'s matches with win chances, top scorers and the league table. Pick a team for its full page.' : 'This week\'s games with win chances, the standings and playoff picture, and the season\'s leading players. Pick a team for its full page.'}
             </Typography>
           </Box>
 
@@ -609,6 +421,7 @@ const StatsDashboard = ({ league = "nfl", teamId = null, onLeagueChange, onTeamC
                 <Box>
                   <MatchBoard league="nfl" title="This week's games" onOpenTeam={(l, id) => { const team = teams.find((t) => String(t.id) === String(id)); if (team) pickTeam(team); }} />
                   <NflTeams teams={teams} onPick={pickTeam} />
+                  <NflLeaders teams={teams} onPick={pickTeam} />
                 </Box>
               </Fade>
             )

@@ -5,7 +5,7 @@ const CODE = process.env.REACT_APP_GOATCOUNTER;
 
 export function startAnalytics() {
   if (!CODE || typeof document === 'undefined') return;
-  const path = () => `${window.location.pathname}${window.location.hash.replace(/^#/, '') || '/'}`;
+  const path = () => window.location.hash.replace(/^#/, '').split('?')[0] || '/';
   // Pages are addressed after the #, so each one is counted by hand.
   window.goatcounter = { no_onload: true };
   const script = document.createElement('script');

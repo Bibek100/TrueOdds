@@ -256,12 +256,41 @@ export async function getNflDivisions() {
   const data = await getJson('https://site.api.espn.com/apis/v2/sports/football/nfl/standings?level=3', 10 * 60 * 1000);
   return (data.children || []).flatMap((conference) => (conference.children || []).map((d) => ({
     name: d.name,
+    conference: conference.abbreviation || conference.name,
     teams: (d.standings?.entries || []).map((e) => {
       const stat = (name) => e.stats?.find((x) => x.name === name);
-      const played = ['wins', 'losses', 'ties'].reduce((n, k) => n + (stat(k)?.value || 0), 0);
-      return { id: String(e.team.id), record: stat('overall')?.displayValue || '', pct: stat('winPercent')?.value ?? 0, seed: stat('playoffSeed')?.value ?? 99, allowed: played && stat('pointsAgainst') ? stat('pointsAgainst').value / played : null };
+      const num = (name) => stat(name)?.value ?? 0;
+      const played = ['wins', 'losses', 'ties'].reduce((n, k) => n + num(k), 0);
+      return {
+        id: String(e.team.id), record: stat('overall')?.displayValue || '', pct: stat('winPercent')?.value ?? 0, seed: stat('playoffSeed')?.value ?? 99,
+        allowed: played && stat('pointsAgainst') ? stat('pointsAgainst').value / played : null,
+        wins: num('wins'), losses: num('losses'), ties: num('ties'), pctText: stat('winPercent')?.displayValue || '',
+        pointsFor: num('pointsFor'), pointsAgainst: num('pointsAgainst'), diff: num('pointDifferential'),
+        streak: stat('streak')?.displayValue || '', clincher: stat('clincher')?.displayValue || '',
+      };
     }).sort((a, b) => b.pct - a.pct || a.seed - b.seed),
   })));
+}
+
+// This season's player leaders, ten per list, from ESPN's own season totals.
+const NFL_LEADER_LISTS = [
+  ['passingYards', 'Passing yards', 'Offence'], ['rushingYards', 'Rushing yards', 'Offence'], ['receivingYards', 'Receiving yards', 'Offence'],
+  ['passingTouchdowns', 'Passing touchdowns', 'Offence'], ['rushingTouchdowns', 'Rushing touchdowns', 'Offence'], ['receivingTouchdowns', 'Receiving touchdowns', 'Offence'],
+  ['totalTackles', 'Tackles', 'Defence'], ['sacks', 'Sacks', 'Defence'], ['interceptions', 'Interceptions', 'Defence'],
+  ['totalTouchdowns', 'Touchdowns scored', 'Scoring'], ['totalPoints', 'Points scored', 'Scoring'], ['receptions', 'Catches', 'Scoring'],
+];
+export async function getNflLeaders() {
+  const data = await getJson('https://site.api.espn.com/apis/site/v3/sports/football/nfl/leaders', 10 * 60 * 1000);
+  const byName = new Map((data.leaders?.categories || []).map((c) => [c.name, c]));
+  const lists = NFL_LEADER_LISTS.map(([key, label, group]) => ({
+    key, label, group,
+    rows: (byName.get(key)?.leaders || []).filter((l) => l.athlete && typeof l.value === 'number').map((l) => ({
+      id: String(l.athlete.id), name: l.athlete.displayName, photo: l.athlete.headshot?.href || null,
+      position: l.athlete.position?.abbreviation || '', teamId: l.team?.id ? String(l.team.id) : null,
+      teamAbbr: l.team?.abbreviation || '', value: l.value,
+    })),
+  })).filter((list) => list.rows.length);
+  return { season: (data.requestedSeason || data.currentSeason)?.year || null, lists };
 }
 
 export const soccerLeague = (slug) => ({ key: slug, name: SOCCER_LEAGUES[slug], path: `soccer/${slug}`, sport: 'soccer' });

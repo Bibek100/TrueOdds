@@ -5,7 +5,8 @@ const PAGES = {
   privacy: {
     title: 'Privacy',
     sections: [
-      ['What we collect', 'Nothing. This site has no accounts, no sign-in and no forms. It does not use cookies or analytics, and it does not store anything about you.'],
+      ['What we collect', 'Very little. This site has no accounts, no sign-in and no forms, and it does not use cookies. It counts visits, as described next, and stores nothing that identifies you.'],
+      ['Visitor counting', 'We use GoatCounter to count how many times each page is viewed. It records the page, the site that linked you here, your browser and screen size, and your country. It sets no cookies, does not store your IP address and does not follow you to other sites. GoatCounter handles this under its own privacy policy.'],
       ['Requests your browser makes', 'To show scores, stats and odds, your browser asks ESPN\'s public data feeds for them directly, and loads team logos from ESPN and the page font from Google Fonts. News and video cards load their pictures from the outlet or from YouTube, and the Race to 1,000 page loads player photos from Wikimedia Commons and may read career totals from Wikipedia. Those services see your IP address, as any website you visit does, and handle it under their own privacy policies.'],
       ['Hosting', 'The site is served by GitHub Pages, which may keep standard server logs under GitHub\'s privacy statement.'],
       ['Changes', 'If the site starts collecting anything, this page will be updated first.'],
