@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import Comparison from './Comparison';
+import { darkLogo } from '../utils/logos';
 import Ico from './Ico';
 import {
   Box, Card, CardContent, Chip, CircularProgress, Divider, Fade, Paper, Table, TableBody,
@@ -49,7 +51,7 @@ function NextMatch({ match }) {
         <Box sx={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', columnGap: { xs: 1.5, md: 4 } }}>
           {[home, away].map((t, i) => (
             <Box key={t.id} sx={{ gridColumn: i === 0 ? 1 : 3, gridRow: 1, display: 'flex', flexDirection: { xs: 'column', md: i === 0 ? 'row-reverse' : 'row' }, alignItems: 'center', justifyContent: { md: 'flex-start' }, gap: { xs: 1, md: 2.5 }, textAlign: { xs: 'center', md: i === 0 ? 'right' : 'left' }, minWidth: 0 }}>
-              {t.logo && <Box component="img" src={t.logo} alt="" sx={{ width: { xs: 56, md: 76 }, height: { xs: 56, md: 76 }, objectFit: 'contain', flexShrink: 0 }} />}
+              {t.logo && <Box component="img" {...darkLogo(t.logo)} alt="" sx={{ width: { xs: 56, md: 76 }, height: { xs: 56, md: 76 }, objectFit: 'contain', flexShrink: 0 }} />}
               <Box sx={{ minWidth: 0 }}>
                 <Typography sx={{ fontWeight: 800, fontSize: { xs: '1.05rem', md: '1.6rem' }, lineHeight: 1.15, letterSpacing: '-0.01em' }}>{t.name}</Typography>
                 <Typography sx={{ color: 'rgba(255,255,255,0.7)', fontSize: { xs: '0.78rem', md: '0.9rem' }, mt: 0.25 }}>{[i === 0 ? 'Home' : 'Away', t.record].filter(Boolean).join(' · ')}</Typography>
@@ -115,38 +117,14 @@ function NextMatch({ match }) {
       </Box>
 
       {stats.length > 0 && (
-        <Box sx={section}>
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 2.5 }}>
-            <Typography component="h3" sx={sectionTitle}>Season comparison</Typography>
-            <Box sx={{ display: 'flex', gap: 2 }}>
-              {[[HOME_COLOR, home.shortName], [AWAY_COLOR, away.shortName]].map(([color, label]) => (
-                <Box key={label} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                  <Box sx={{ width: 14, height: 8, borderRadius: 4, backgroundColor: color }} />
-                  <Typography sx={{ fontSize: '0.8rem', color: '#44546a' }}>{label}</Typography>
-                </Box>
-              ))}
-            </Box>
-          </Box>
-          <Box sx={{ display: 'grid', rowGap: 2 }}>
-            {stats.map((s) => {
-              const a = parseFloat(s.home) || 0;
-              const b = parseFloat(s.away) || 0;
-              const share = Math.abs(a) + Math.abs(b) > 0 ? (Math.abs(a) / (Math.abs(a) + Math.abs(b))) * 100 : 50;
-              return (
-                <Box key={s.label} sx={{ display: 'grid', gridTemplateColumns: { xs: '44px 1fr 44px', md: '64px 1fr 64px' }, alignItems: 'center', columnGap: 1.5 }}>
-                  <Typography sx={{ textAlign: 'right', fontWeight: a >= b ? 800 : 500, fontVariantNumeric: 'tabular-nums' }}>{s.home}</Typography>
-                  <Box>
-                    <Typography sx={{ textAlign: 'center', fontSize: '0.8rem', fontWeight: 600, color: '#44546a', mb: 0.5 }}>{s.label}</Typography>
-                    <Box sx={{ display: 'flex', gap: '2px', height: 8 }}>
-                      <Box sx={{ width: `${share}%`, backgroundColor: HOME_COLOR, borderRadius: '4px 0 0 4px' }} />
-                      <Box sx={{ flex: 1, backgroundColor: AWAY_COLOR, borderRadius: '0 4px 4px 0' }} />
-                    </Box>
-                  </Box>
-                  <Typography sx={{ fontWeight: b >= a ? 800 : 500, fontVariantNumeric: 'tabular-nums' }}>{s.away}</Typography>
-                </Box>
-              );
-            })}
-          </Box>
+        <Box sx={{ ...section, pb: 0 }}>
+          <Comparison
+            name="Season so far"
+            away={stats.map((x) => ({ name: x.label, value: x.home, lowerIsBetter: /against|conceded/i.test(x.label) }))}
+            home={stats.map((x) => ({ name: x.label, value: x.away }))}
+            awayTeam={{ logo: home.logo, abbreviation: home.shortName }}
+            homeTeam={{ logo: away.logo, abbreviation: away.shortName }}
+          />
         </Box>
       )}
 

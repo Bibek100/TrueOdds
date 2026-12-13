@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box, Typography } from '@mui/material';
 
-const GROUPS = [
+export const GROUPS = [
   ['Soccer', [
     ['race-to-1000', 'Goals: race to 1,000'],
     ['road-to-500', 'Assists: road to 500'],

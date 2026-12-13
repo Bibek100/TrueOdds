@@ -1,11 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
-import { onDark } from '../utils/logos';
+import { darkLogo } from '../utils/logos';
 import {
-  Skeleton, Container, Typography, Box, FormControl, InputLabel, Select, MenuItem,
-  CircularProgress, Alert, Card, CardContent, Paper, Fade, Chip
+  Skeleton, Container, Typography, Box, Alert, Fade
 } from "@mui/material";
 import { createTheme, ThemeProvider } from '@mui/material/styles';
-import { Sports, TrendingUp, Person } from "@mui/icons-material";
 import WeeklyTeamStats from "./WeeklyTeamStats";
 import LeagueStatsOverlay from "./LeagueStatsOverlay";
 import RankingsOverlay from "./RankingsOverlay";
@@ -13,7 +11,9 @@ import ESPNApiService from "../services/espnApi";
 import { extractPlayerStatsByCategory } from "../utils/helpers";
 import SoccerTeamView from "./SoccerTeamView";
 import SoccerLeagueView from "./SoccerLeagueView";
-import { SOCCER_LEAGUES, getSoccerTeams } from "../services/espn";
+import { LEAGUES, SOCCER_LEAGUES, getSoccerTeams } from "../services/espn";
+import MatchBoard from "./MatchBoard";
+import NflTeams from "./NflTeams";
 import { getSnapshot } from "../services/snapshots";
 import NewsSection from "./NewsSection";
 
@@ -533,113 +533,25 @@ const StatsDashboard = ({ league = "nfl", teamId = null, onLeagueChange, onTeamC
                 ← All {leagueLabel} {isSoccer ? 'matches and table' : 'teams'}
               </Box>
             )}
-            <Typography sx={{ color: '#7cc0f2', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', fontSize: '0.75rem', mb: 1 }}>
-              {selectedTeam ? leagueLabel : isSoccer ? 'Soccer' : 'American football'}
-            </Typography>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1 }}>
-              {selectedTeam?.logo && <Box component="img" src={onDark(selectedTeam.logo)} alt="" sx={{ width: { xs: 48, md: 60 }, height: { xs: 48, md: 60 }, objectFit: 'contain' }} />}
+            <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 2, mb: 1 }}>
+              {(selectedTeam?.logo || !selectedTeam) && <Box component="img" {...(selectedTeam ? darkLogo(selectedTeam.logo) : { src: LEAGUES[selectedLeague].logo })} alt="" sx={{ width: { xs: 48, md: 60 }, height: { xs: 48, md: 60 }, objectFit: 'contain' }} />}
               <Typography variant="h3" component="h1" sx={{ color: 'white', fontWeight: 800, letterSpacing: '-0.02em', fontSize: { xs: '1.9rem', md: '2.5rem' } }}>
                 {selectedTeam ? selectedTeam.name : leagueLabel}
               </Typography>
+              {!isSoccer && (
+                <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', ml: { md: 'auto' } }}>
+                  <LeagueStatsOverlay allTeamsData={allTeamsData} selectedLeague={selectedLeague} />
+                  <RankingsOverlay selectedLeague={selectedLeague} />
+                </Box>
+              )}
             </Box>
             <Typography sx={{ color: 'rgba(255,255,255,0.78)', maxWidth: 640 }}>
               {selectedTeam
-                ? (isSoccer ? 'Next match with win chances, recent form, every match played and top goal scorers.' : 'Next game with win chance, defensive comparison, every week played and touchdown scorers.')
-                : isSoccer ? 'This week\'s matches with win chances, top scorers and the league table. Pick a team for its full page.' : 'Pick a team for its next matchup, win chance, weekly stat cards and touchdown scorers.'}
+                ? (isSoccer ? 'Next match with win chances, recent form, every match played and top goal scorers.' : 'Next game with win chance, both teams compared, every week played and touchdown scorers.')
+                : isSoccer ? 'This week\'s matches with win chances, top scorers and the league table. Pick a team for its full page.' : 'This week\'s games with win chances, then every team by division. Pick a team for its full page.'}
             </Typography>
           </Box>
 
-          {/* Controls Section */}
-          <Fade in={true} timeout={1200}>
-            <Paper sx={{ 
-              p: 3, 
-              mb: 4, 
-              borderRadius: 4,
-              background: '#fff',
-              backdropFilter: 'blur(10px)',
-              boxShadow: '0 8px 32px rgba(0,0,0,0.1)',
-              border: '1px solid rgba(255,255,255,0.2)'
-            }}>
-              <Box sx={{ display: "flex", gap: 3, flexWrap: "wrap", alignItems: 'center' }}>
-                <FormControl sx={{ minWidth: 200 }}>
-                  <InputLabel sx={{ fontWeight: 600 }}>League</InputLabel>
-                  <Select 
-                    value={selectedLeague} 
-                    label="League"
-                    onChange={e => { 
-                      setSelectedLeague(e.target.value); 
-                      if (onLeagueChange) onLeagueChange(e.target.value);
-                      setSelectedTeam(null); 
-                      setAllTeamsData([]);
-                    }}
-                    sx={{
-                      borderRadius: 2,
-                      '& .MuiOutlinedInput-notchedOutline': {
-                        borderColor: 'rgba(0,0,0,0.1)',
-                      },
-                      '&:hover .MuiOutlinedInput-notchedOutline': {
-                        borderColor: 'primary.main',
-                      }
-                    }}
-                  >
-                    <MenuItem value="nfl">
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <TrendingUp sx={{ fontSize: 20 }} />
-                        NFL
-                      </Box>
-                    </MenuItem>
-                    {Object.entries(SOCCER_LEAGUES).map(([slug, name]) => (
-                      <MenuItem key={slug} value={slug}>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                          <Sports sx={{ fontSize: 20 }} />
-                          {name}
-                        </Box>
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
-                
-                <FormControl sx={{ minWidth: 300 }}>
-                  <InputLabel sx={{ fontWeight: 600 }}>Team</InputLabel>
-                  <Select
-                    value={selectedTeam?.id || ""}
-                    label="Team"
-                    onChange={e => pickTeam(teams.find(t => t.id === e.target.value))}
-                    disabled={!teams.length}
-                    sx={{
-                      borderRadius: 2,
-                      '& .MuiOutlinedInput-notchedOutline': {
-                        borderColor: 'rgba(0,0,0,0.1)',
-                      },
-                      '&:hover .MuiOutlinedInput-notchedOutline': {
-                        borderColor: 'primary.main',
-                      }
-                    }}
-                  >
-                    {teams.map(team => (
-                      <MenuItem key={team.id} value={team.id}>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                          {team.logo
-                            ? <Box component="img" src={team.logo} alt="" sx={{ width: 22, height: 22, objectFit: 'contain' }} />
-                            : <Person sx={{ fontSize: 20, color: 'primary.main' }} />}
-                          {team.rank && <Chip label={`#${team.rank}`} size="small" color="primary" sx={{ mr: 1 }} />}
-                          {team.name}
-                        </Box>
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
-                
-                {!isSoccer && (
-                  <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', ml: { md: 'auto' } }}>
-                    <LeagueStatsOverlay allTeamsData={allTeamsData} selectedLeague={selectedLeague} />
-                    <RankingsOverlay selectedLeague={selectedLeague} />
-                  </Box>
-                )}
-              </Box>
-            </Paper>
-          </Fade>
-          
           {/* Error Display */}
           {error && (
             <Fade in={true}>
@@ -695,24 +607,8 @@ const StatsDashboard = ({ league = "nfl", teamId = null, onLeagueChange, onTeamC
             ) : (
               <Fade in={true} timeout={600}>
                 <Box>
-                  <Typography variant="h5" component="h2" sx={{ color: 'white', fontWeight: 800, letterSpacing: '-0.02em', mb: 0.5 }}>All {teams.length} teams</Typography>
-                  <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.78)', mb: 2.5 }}>Open a team to see its next game, win chance and week-by-week stats.</Typography>
-                  <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(4, 1fr)', md: 'repeat(6, 1fr)', lg: 'repeat(8, 1fr)' }, gap: 1.5 }}>
-                    {[...teams].sort((a, b) => a.name.localeCompare(b.name)).map((team) => (
-                      <Box
-                        key={team.id}
-                        component="button"
-                        type="button"
-                        onClick={() => pickTeam(team)}
-                        sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1, p: 1.5, border: '1px solid rgba(255,255,255,0.1)', borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.05)', color: 'white', cursor: 'pointer', font: 'inherit', transition: 'background-color 0.15s ease, border-color 0.15s ease', '&:hover, &:focus-visible': { backgroundColor: 'rgba(74,155,220,0.18)', borderColor: '#4a9bdc', outline: 'none' } }}
-                      >
-                        {team.logo
-                          ? <Box component="img" src={onDark(team.logo)} alt="" loading="lazy" sx={{ width: 44, height: 44, objectFit: 'contain' }} />
-                          : <Person sx={{ fontSize: 44, opacity: 0.6 }} />}
-                        <Typography sx={{ fontSize: '0.78rem', fontWeight: 600, lineHeight: 1.25, textAlign: 'center' }}>{team.name}</Typography>
-                      </Box>
-                    ))}
-                  </Box>
+                  <MatchBoard league="nfl" title="This week's games" onOpenTeam={(l, id) => { const team = teams.find((t) => String(t.id) === String(id)); if (team) pickTeam(team); }} />
+                  <NflTeams teams={teams} onPick={pickTeam} />
                 </Box>
               </Fade>
             )

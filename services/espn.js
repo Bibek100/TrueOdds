@@ -236,6 +236,34 @@ export const SOCCER_LEAGUES = {
   'fra.1': 'Ligue 1',
 };
 
+// Every competition on the site, in menu order, with its logo for dark backgrounds.
+const LEAGUE_LOGO = { 'uefa.champions': 2, 'eng.1': 23, 'esp.1': 15, 'ita.1': 12, 'ger.1': 10, 'fra.1': 9 };
+export const LEAGUES = {
+  nfl: { name: 'NFL', logo: 'https://a.espncdn.com/i/teamlogos/leagues/500-dark/nfl.png' },
+  ...Object.fromEntries(Object.entries(SOCCER_LEAGUES).map(([slug, name]) => [slug, { name, logo: `https://a.espncdn.com/i/leaguelogos/soccer/500-dark/${LEAGUE_LOGO[slug]}.png` }])),
+};
+
+// Matches that have not started: this week's slate for the NFL, the next few days for soccer.
+export async function getUpcoming(slug, days = 4) {
+  const games = slug === 'nfl'
+    ? await getGames({ key: 'nfl', path: 'football/nfl', sport: 'football' })
+    : (await getSoccerFixtures(slug, days)).games;
+  return games.filter((g) => g.status.state === 'pre');
+}
+
+// NFL divisions with each team's record, best first.
+export async function getNflDivisions() {
+  const data = await getJson('https://site.api.espn.com/apis/v2/sports/football/nfl/standings?level=3', 10 * 60 * 1000);
+  return (data.children || []).flatMap((conference) => (conference.children || []).map((d) => ({
+    name: d.name,
+    teams: (d.standings?.entries || []).map((e) => {
+      const stat = (name) => e.stats?.find((x) => x.name === name);
+      const played = ['wins', 'losses', 'ties'].reduce((n, k) => n + (stat(k)?.value || 0), 0);
+      return { id: String(e.team.id), record: stat('overall')?.displayValue || '', pct: stat('winPercent')?.value ?? 0, seed: stat('playoffSeed')?.value ?? 99, allowed: played && stat('pointsAgainst') ? stat('pointsAgainst').value / played : null };
+    }).sort((a, b) => b.pct - a.pct || a.seed - b.seed),
+  })));
+}
+
 export const soccerLeague = (slug) => ({ key: slug, name: SOCCER_LEAGUES[slug], path: `soccer/${slug}`, sport: 'soccer' });
 
 // Teams come from the league table: it allows browser requests (the plain

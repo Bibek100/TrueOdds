@@ -81,3 +81,14 @@ export function normalizeOdds(o) {
   const has = odds.moneyline.home !== null || odds.spread.home !== null || odds.total.line !== null;
   return has ? odds : null;
 }
+
+// Money returned by a winning bet, stake included.
+export function payout(price, stake) {
+  return stake * (price > 0 ? 1 + price / 100 : 1 + 100 / -price);
+}
+
+// The American price that exactly matches a probability, with no margin in it.
+export function priceFor(p) {
+  if (!(p > 0 && p < 1)) return null;
+  return p >= 0.5 ? (-100 * p) / (1 - p) : (100 * (1 - p)) / p;
+}

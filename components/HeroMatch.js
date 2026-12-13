@@ -1,68 +1,60 @@
 import React from 'react';
-import { Box, Chip, Paper, Typography } from '@mui/material';
-import { getSoccerFixtures, SOCCER_LEAGUES } from '../services/espn';
+import { Box, Typography } from '@mui/material';
+import { C } from '../brand';
+import { getUpcoming, LEAGUES } from '../services/espn';
+import { darkLogo } from '../utils/logos';
 import { fairProbs, formatPrice } from '../utils/odds';
+import { kickoff, outcomesOf } from './MatchCard';
 
-const EXAMPLE = {
-  example: true,
-  title: 'Arsenal v Bournemouth',
-  rows: [['Arsenal', '-160', 59.1, null], ['Draw', '+310', 23.4, null], ['Bournemouth', '+450', 17.5, null]],
+const example = () => {
+  const prices = [-160, 310, 450];
+  const p = fairProbs(prices);
+  return ['Arsenal', 'Draw', 'Bournemouth'].map((name, i) => ({ name, label: name, price: prices[i], p: p[i], best: i === 0, team: i === 1 ? null : { shortName: name } }));
 };
-const LEAGUES = ['eng.1', 'uefa.champions', 'esp.1'];
 
-// The card in the home page hero. It shows a real upcoming match with its win
-// chances when one has prices, and a worked example until then.
-export default function HeroMatch({ onOpenLeague }) {
-  const [match, setMatch] = React.useState(EXAMPLE);
+// The closest NFL or Premier League match coming up, large, for the home page panel.
+// A worked example stands in until real prices have loaded.
+export default function HeroMatch({ onOpenTeam }) {
+  const [game, setGame] = React.useState(null);
   React.useEffect(() => {
     let cancelled = false;
-    (async () => {
-      for (const league of LEAGUES) {
-        const data = await getSoccerFixtures(league).catch(() => null);
-        const game = (data?.games || []).find((g) => g.status.state === 'pre' && g.odds?.moneyline && [g.odds.moneyline.home, g.odds.moneyline.draw, g.odds.moneyline.away].every((v) => v !== null && v !== undefined));
-        if (!game) continue;
-        const ml = game.odds.moneyline;
-        const probs = fairProbs([ml.home, ml.draw, ml.away]);
-        if (!cancelled) setMatch({
-          league,
-          title: `${game.home.shortName || game.home.name} v ${game.away.shortName || game.away.name}`,
-          when: new Date(game.date).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
-          rows: [[game.home.shortName || game.home.name, formatPrice(ml.home), probs[0] * 100, game.home.logo], ['Draw', formatPrice(ml.draw), probs[1] * 100, null], [game.away.shortName || game.away.name, formatPrice(ml.away), probs[2] * 100, game.away.logo]],
-        });
-        return;
-      }
-    })();
+    Promise.all(['nfl', 'eng.1'].map((k) => getUpcoming(k).catch(() => []))).then((lists) => {
+      const gap = (g) => { const p = outcomesOf(g).map((o) => o.p).sort((a, b) => b - a); return p[0] - p[1]; };
+      const closest = lists.flat().filter(outcomesOf).sort((a, b) => gap(a) - gap(b))[0];
+      if (!cancelled && closest) setGame(closest);
+    });
     return () => { cancelled = true; };
   }, []);
-  const best = Math.max(...match.rows.map((r) => r[2]));
-  const open = match.league ? () => onOpenLeague(match.league) : undefined;
+  const outcomes = game ? outcomesOf(game) : example();
+  const sides = outcomes.filter((o) => o.team);
 
   return (
-    <Paper elevation={0} onClick={open} sx={{ borderRadius: 3, background: '#fff', boxShadow: '0 24px 60px rgba(0,0,0,0.35)', p: { xs: 2.5, md: 3.5 }, cursor: open ? 'pointer' : 'default', transition: 'transform 0.2s ease', '&:hover': open ? { transform: 'translateY(-3px)' } : undefined }}>
-      <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 2, mb: 2.5 }}>
-        <Box sx={{ minWidth: 0 }}>
-          <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#5b6b7f', mb: 0.25 }}>{match.example ? 'How it reads' : `Next up · ${SOCCER_LEAGUES[match.league]}`}</Typography>
-          <Typography sx={{ fontWeight: 800, fontSize: '1.2rem', lineHeight: 1.2 }}>{match.title}</Typography>
-          {match.when && <Typography sx={{ fontSize: '0.85rem', color: '#5b6b7f' }}>{match.when}</Typography>}
-        </Box>
-        <Chip label={match.example ? 'Example' : 'Live prices'} size="small" sx={{ fontWeight: 700, color: '#1565c0', backgroundColor: '#e3f0fb', flexShrink: 0 }} />
+    <Box sx={{ p: { xs: 2.25, md: 3.5 }, borderRadius: 3, color: C.text, backgroundColor: 'rgba(9,16,30,0.8)', backdropFilter: 'blur(14px)', border: `1px solid ${C.lineStrong}`, boxShadow: '0 24px 60px rgba(0,0,0,0.5)' }}>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, mb: 2.5 }}>
+        <Typography sx={{ fontSize: '0.86rem', fontWeight: 700, color: C.skyLight }}>{game ? `Closest call · ${LEAGUES[game.leagueKey].name}` : 'Worked example'}</Typography>
+        {game && <Typography sx={{ fontSize: '0.86rem', fontWeight: 600, whiteSpace: 'nowrap' }}>{kickoff(game.date)}</Typography>}
       </Box>
-      {match.rows.map(([name, price, pct, logo]) => (
-        <Box key={name} sx={{ mb: 2.25 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.75 }}>
-            {logo ? <Box component="img" src={logo} alt="" sx={{ width: 24, height: 24, objectFit: 'contain' }} /> : !match.example && <Box sx={{ width: 24 }} />}
-            <Typography sx={{ fontWeight: 700, flex: 1 }}>{name}</Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>{price}</Typography>
-            <Typography sx={{ fontWeight: 800, fontSize: '1.15rem', width: 68, textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: pct === best ? '#1f6fb8' : 'inherit' }}>{pct.toFixed(1)}%</Typography>
+      <Box sx={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', gap: 1.5, mb: 2.5 }}>
+        {sides.map((o, i) => (
+          <Box key={o.name} component={game ? 'button' : 'div'} type={game ? 'button' : undefined} onClick={game ? () => onOpenTeam(game.leagueKey, o.team.id) : undefined} sx={{ gridColumn: i === 0 ? 1 : 3, gridRow: 1, minWidth: 0, p: 0, border: 0, background: 'none', color: 'inherit', font: 'inherit', textAlign: 'center', cursor: game ? 'pointer' : 'default' }}>
+            {o.team.logo && <Box component="img" {...darkLogo(o.team.logo)} alt="" sx={{ width: { xs: 56, md: 84 }, height: { xs: 56, md: 84 }, objectFit: 'contain' }} />}
+            <Typography noWrap sx={{ fontWeight: 800, fontSize: { xs: '1rem', md: '1.15rem' }, mt: 0.75 }}>{o.name}</Typography>
+            {o.team.record && <Typography sx={{ color: C.muted, fontSize: '0.82rem' }}>{o.team.record}</Typography>}
           </Box>
-          <Box sx={{ height: 8, borderRadius: 4, backgroundColor: '#e6eef7', overflow: 'hidden' }}>
-            <Box sx={{ height: '100%', width: `${pct}%`, borderRadius: 4, background: pct === best ? 'linear-gradient(90deg, #4a9bdc 0%, #1f6fb8 100%)' : '#a9cdec' }} />
+        ))}
+        <Typography sx={{ gridColumn: 2, gridRow: 1, color: C.muted, fontWeight: 700 }}>{game && game.sport !== 'soccer' ? 'at' : 'v'}</Typography>
+      </Box>
+      <Box sx={{ display: 'flex', gap: '2px', height: 10, mb: 1.5 }} aria-hidden="true">
+        {outcomes.map((o, i) => <Box key={o.label} sx={{ width: `${o.p * 100}%`, backgroundColor: o.best ? C.sky : o.team ? '#4a6a94' : '#33455f', borderRadius: i === 0 ? '5px 0 0 5px' : i === outcomes.length - 1 ? '0 5px 5px 0' : 0 }} />)}
+      </Box>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
+        {outcomes.map((o, i) => (
+          <Box key={o.label} sx={{ textAlign: i === 0 ? 'left' : i === outcomes.length - 1 ? 'right' : 'center' }}>
+            <Typography sx={{ fontWeight: 800, fontSize: { xs: '1.5rem', md: '2rem' }, lineHeight: 1.05, letterSpacing: '-0.02em', color: o.best ? C.skyLight : C.text, fontVariantNumeric: 'tabular-nums' }}>{(o.p * 100).toFixed(1)}%</Typography>
+            <Typography sx={{ color: C.muted, fontSize: '0.84rem', fontVariantNumeric: 'tabular-nums' }}>{o.team ? 'Price' : 'Draw'} {formatPrice(o.price)}</Typography>
           </Box>
-        </Box>
-      ))}
-      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', pt: 1.5, borderTop: '1px solid #e6eef7' }}>
-        {match.example ? 'Bookmaker prices add up to 104.1%. With the margin removed, the win chances add up to 100%.' : 'Win chances from the bookmaker prices, with the margin removed. Select the card for every match this week.'}
-      </Typography>
-    </Paper>
+        ))}
+      </Box>
+    </Box>
   );
 }

@@ -230,10 +230,10 @@ const LeagueStatsOverlay = ({ allTeamsData, selectedLeague }) => {
           startIcon={<Assessment />}
           onClick={() => setOverlayOpen(true)}
           sx={{
-            borderColor: '#c5d9ec',
-            color: '#1f6fb8',
-            backgroundColor: '#fff',
-            '&:hover': { backgroundColor: '#eaf4fd', borderColor: '#4a9bdc' },
+            borderColor: 'rgba(190,215,245,0.4)', borderRadius: 2,
+            color: '#f3f7fc',
+            backgroundColor: 'transparent',
+            '&:hover': { backgroundColor: 'rgba(124,192,242,0.14)', borderColor: '#7cc0f2' },
             px: 2,
             py: 1,
             fontWeight: 700

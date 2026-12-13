@@ -56,7 +56,7 @@ export default function SearchBox({ onPick }) {
       renderInput={(params) => (
         <TextField
           {...params}
-          placeholder="Search teams and leagues"
+          placeholder="Search"
           inputProps={{ ...params.inputProps, 'aria-label': 'Search teams and leagues' }}
           InputProps={{ ...params.InputProps, startAdornment: <InputAdornment position="start"><Search sx={{ color: 'rgba(255,255,255,0.6)', fontSize: 20 }} /></InputAdornment> }}
         />

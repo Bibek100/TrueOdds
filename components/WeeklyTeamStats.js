@@ -181,7 +181,8 @@ const WeeklyTeamStats = ({ weeklyData, teamName, selectedLeague, teamId }) => {
                         backgroundColor: week.result === 'W' ? '#2e7d32' : (week.result === 'L' ? '#d32f2f' : '#9e9e9e'),
                         color: 'white',
                         width: 40,
-                        height: 40
+                        height: 40,
+                        '& .MuiChip-label': { px: 0 }
                       }}
                     />
                     <Typography variant="h5" sx={{ fontWeight: 700, color: 'text.primary' }}>

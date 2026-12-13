@@ -1,55 +1,83 @@
 import React from 'react';
-import { Box, Button, Container, Link, Typography } from '@mui/material';
-import { SOCCER_LEAGUES } from '../services/espn';
+import { Box, Container, Drawer, IconButton, Link, Popover, Typography } from '@mui/material';
+import { Close, KeyboardArrowDown, Menu as MenuIcon } from '@mui/icons-material';
+import { LEAGUES } from '../services/espn';
 import SearchBox from './SearchBox';
-import { RACE_PAGES } from './RaceTabs';
-import { APP_NAME } from '../brand';
+import { GROUPS, RACE_PAGES } from './RaceTabs';
+import { APP_NAME, C } from '../brand';
 
 // Coaxis Sports Hub colours: near-black with a sky-blue glow.
-export const PAGE_BACKGROUND = 'radial-gradient(1100px 620px at 12% -8%, rgba(74,155,220,0.34), transparent 62%), radial-gradient(900px 560px at 100% 4%, rgba(31,111,184,0.24), transparent 60%), linear-gradient(180deg, #0a0f1a 0%, #0d1626 100%)';
+export const PAGE_BACKGROUND = 'radial-gradient(1200px 560px at 50% -10%, rgba(31,111,184,0.26), transparent 68%), linear-gradient(180deg, #070b14 0%, #0a1120 100%)';
 
-export function Logo({ size = 30 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <rect width="64" height="64" rx="14" fill="rgba(255,255,255,0.18)" stroke="rgba(255,255,255,0.6)" strokeWidth="2" />
-      <rect x="14" y="34" width="9" height="16" rx="2.5" fill="#fff" opacity=".75" />
-      <rect x="27.5" y="24" width="9" height="26" rx="2.5" fill="#fff" opacity=".9" />
-      <rect x="41" y="14" width="9" height="36" rx="2.5" fill="#fff" />
-    </svg>
-  );
+const plainLink = { display: 'inline-flex', alignItems: 'center', gap: 0.75, p: 0, border: 0, background: 'none', font: 'inherit', textDecoration: 'none', whiteSpace: 'nowrap', cursor: 'pointer' };
+// The page you are on is marked by a line along the bottom edge of the bar.
+const barLink = (on) => ({ ...plainLink, position: 'relative', height: '100%', px: 1.5, fontSize: '0.92rem', fontWeight: 600, color: on ? C.text : C.muted, transition: 'color 0.15s ease', '&:hover': { color: C.text }, '&:focus-visible': { outline: `2px solid ${C.sky}`, outlineOffset: -4, borderRadius: 1 }, '&::after': { content: '""', position: 'absolute', left: 12, right: 12, bottom: -1, height: 3, borderRadius: '3px 3px 0 0', backgroundColor: on ? C.sky : 'transparent' } });
+
+function RecordLinks({ page, onPick }) {
+  return GROUPS.map(([sport, tabs]) => (
+    <Box key={sport} sx={{ minWidth: 220 }}>
+      <Typography sx={{ color: C.text, fontWeight: 800, fontSize: '0.95rem', px: 1.5, mb: 0.5 }}>{sport}</Typography>
+      {tabs.map(([key, label]) => <Box key={key} component="a" href={`#/${key}`} onClick={onPick} aria-current={page === key ? 'page' : undefined} sx={{ display: 'block', px: 1.5, py: 1, borderRadius: 1.5, textDecoration: 'none', fontSize: '0.92rem', fontWeight: 600, color: page === key ? C.skyLight : C.muted, '&:hover, &:focus-visible': { color: C.text, backgroundColor: 'rgba(124,192,242,0.12)', outline: 'none' } }}>{label}</Box>)}
+    </Box>
+  ));
 }
 
-// Top bar shown on every screen.
-export function NavBar({ league, page, onHome, onOpenLeague, onSearchPick }) {
-  const links = [
-    ['Home', !league && !page, onHome],
-    ['NFL', league === 'nfl', () => onOpenLeague('nfl')],
-    ['Soccer', league in SOCCER_LEAGUES, () => onOpenLeague(league in SOCCER_LEAGUES ? league : 'eng.1')],
-    ['Races & records', RACE_PAGES.includes(page), () => { window.location.hash = '#/race-to-1000'; }],
-    ['Track record', page === 'accuracy', () => { window.location.hash = '#/accuracy'; }],
-    ['How it works', page === 'how-it-works', () => { window.location.hash = '#/how-it-works'; }],
-  ];
+// Top bar on every screen: site pages and search above, competitions below.
+export function NavBar({ league, page, onSearchPick }) {
+  const [anchor, setAnchor] = React.useState(null);
+  const [drawer, setDrawer] = React.useState(false);
+  const strip = React.useRef(null);
+  // On a phone the strip is wider than the screen: bring the chosen competition into view.
+  React.useEffect(() => {
+    const on = strip.current?.querySelector('[aria-current]');
+    if (on) strip.current.scrollLeft = on.offsetLeft - strip.current.offsetLeft - 16;
+  }, [league]);
+  const pages = [['Home', '#/', !league && !page], ['Track record', '#/accuracy', page === 'accuracy'], ['How it works', '#/how-it-works', page === 'how-it-works']];
+  const onRecords = RACE_PAGES.includes(page);
+  const link = ([label, href, on]) => <Box key={label} component="a" href={href} aria-current={on ? 'page' : undefined} sx={barLink(on)}>{label}</Box>;
   return (
-    <Box component="header" sx={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'rgba(8, 12, 22, 0.82)', backdropFilter: 'blur(12px)', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
-      <Container maxWidth="lg" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: { xs: 'wrap', md: 'nowrap' }, columnGap: 2, rowGap: 1, py: 1 }}>
-        <Box onClick={onHome} sx={{ display: 'flex', alignItems: 'center', gap: 1, cursor: 'pointer', color: 'white', minWidth: 0 }}>
-          <Box component="img" src={`${process.env.PUBLIC_URL}/coaxis-logo.png`} alt="Coaxis Sports Hub" sx={{ width: 40, height: 40, objectFit: 'contain' }} />
-          <Box sx={{ lineHeight: 1 }}>
-            <Typography sx={{ fontWeight: 800, fontSize: '1.05rem', letterSpacing: '-0.01em', whiteSpace: 'nowrap', lineHeight: 1.15 }}>{APP_NAME}</Typography>
-            <Typography sx={{ display: { xs: 'none', sm: 'block' }, fontSize: '0.68rem', fontWeight: 600, color: 'rgba(255,255,255,0.6)', whiteSpace: 'nowrap', lineHeight: 1.15 }}>by Coaxis Sports Hub</Typography>
+    <Box component="header" sx={{ position: 'sticky', top: 0, zIndex: 20, backgroundColor: 'rgba(7,11,20,0.94)', backdropFilter: 'blur(14px)' }}>
+      <Box sx={{ borderBottom: `1px solid ${C.line}` }}>
+        <Container maxWidth="lg" sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1.25, md: 3 }, height: { xs: 60, md: 68 } }}>
+          <Box component="a" href="#/" aria-label={`${APP_NAME} home`} sx={{ display: 'flex', alignItems: 'center', gap: 1.25, color: C.text, textDecoration: 'none', flexShrink: 0 }}>
+            <Box component="img" src={`${process.env.PUBLIC_URL}/coaxis-logo.png`} alt="" sx={{ width: { xs: 36, md: 44 }, height: { xs: 36, md: 44 }, objectFit: 'contain' }} />
+            <Box>
+              <Typography sx={{ fontWeight: 800, fontSize: { xs: '1.1rem', md: '1.3rem' }, letterSpacing: '-0.03em', lineHeight: 1.1 }}>{APP_NAME.slice(0, 4)}<Box component="span" sx={{ color: C.skyLight }}>{APP_NAME.slice(4)}</Box></Typography>
+              <Typography sx={{ display: { xs: 'none', sm: 'block' }, fontSize: '0.7rem', fontWeight: 500, color: C.muted, lineHeight: 1.2 }}>Coaxis Sports Hub</Typography>
+            </Box>
           </Box>
+          <Box component="nav" aria-label="Site" sx={{ display: { xs: 'none', md: 'flex' }, height: '100%', alignItems: 'center' }}>
+            {link(pages[0])}
+            <Box component="button" type="button" aria-haspopup="true" aria-expanded={Boolean(anchor)} onClick={(e) => setAnchor(e.currentTarget)} sx={barLink(onRecords)}>Records<KeyboardArrowDown sx={{ fontSize: 18, transition: 'transform 0.15s ease', transform: anchor ? 'rotate(180deg)' : 'none' }} /></Box>
+            {pages.slice(1).map(link)}
+          </Box>
+          <Box sx={{ flex: { xs: 1, md: '0 1 320px' }, minWidth: 0, ml: { md: 'auto' } }}><SearchBox onPick={onSearchPick} /></Box>
+          <IconButton aria-label="Open menu" onClick={() => setDrawer(true)} sx={{ display: { md: 'none' }, color: C.text, mr: -1 }}><MenuIcon /></IconButton>
+        </Container>
+      </Box>
+
+      <Box sx={{ borderBottom: `1px solid ${C.line}`, backgroundColor: 'rgba(22,35,58,0.45)' }}>
+        <Container maxWidth="lg">
+          <Box ref={strip} component="nav" aria-label="Competitions" sx={{ display: 'flex', height: 46, mx: -1.5, overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' } }}>
+            {Object.entries(LEAGUES).map(([slug, l]) => (
+              <Box key={slug} component="a" href={`#/league/${slug}`} aria-current={league === slug ? 'page' : undefined} sx={{ ...barLink(league === slug), fontSize: '0.86rem', flexShrink: 0 }}>
+                <Box component="img" src={l.logo} alt="" sx={{ width: 20, height: 20, objectFit: 'contain' }} />{l.name}
+              </Box>
+            ))}
+          </Box>
+        </Container>
+      </Box>
+
+      <Popover open={Boolean(anchor)} anchorEl={anchor} onClose={() => setAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }} slotProps={{ paper: { sx: { p: 2, mt: 0.5, borderRadius: 2.5, backgroundColor: C.raised, backgroundImage: 'none', border: `1px solid ${C.lineStrong}`, boxShadow: '0 24px 60px rgba(0,0,0,0.6)' } } }}>
+        <Box component="nav" aria-label="Records" sx={{ display: 'flex', gap: 2 }}><RecordLinks page={page} onPick={() => setAnchor(null)} /></Box>
+      </Popover>
+      <Drawer anchor="right" open={drawer} onClose={() => setDrawer(false)} slotProps={{ paper: { sx: { width: 300, maxWidth: '88vw', p: 2, backgroundColor: C.surface, backgroundImage: 'none' } } }}>
+        <IconButton aria-label="Close menu" onClick={() => setDrawer(false)} sx={{ alignSelf: 'flex-end', color: C.text }}><Close /></IconButton>
+        <Box component="nav" aria-label="Site" sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+          <Box>{pages.map(([label, href, on]) => <Box key={label} component="a" href={href} onClick={() => setDrawer(false)} aria-current={on ? 'page' : undefined} sx={{ display: 'block', px: 1.5, py: 1.25, fontSize: '1.05rem', fontWeight: 700, textDecoration: 'none', color: on ? C.skyLight : C.text }}>{label}</Box>)}</Box>
+          <RecordLinks page={page} onPick={() => setDrawer(false)} />
         </Box>
-        <Box sx={{ order: { xs: 2, md: 0 }, flex: { xs: 1, md: 'none' }, minWidth: 0, width: { md: 280 }, ml: { md: 'auto' } }}>
-          <SearchBox onPick={onSearchPick} />
-        </Box>
-        <Box component="nav" sx={{ display: 'flex', gap: 0.5, overflowX: 'auto', order: { xs: 4, md: 0 }, width: { xs: '100%', md: 'auto' }, scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' }, maskImage: { xs: 'linear-gradient(90deg, #000 88%, transparent)', md: 'none' } }}>
-          {links.map(([label, active, onClick]) => (
-            <Button key={label} size="small" onClick={onClick} aria-current={active ? 'page' : undefined} sx={{ color: 'white', fontWeight: 700, px: { xs: 1, sm: 2 }, whiteSpace: 'nowrap', flexShrink: 0, borderRadius: 2, backgroundColor: active ? 'rgba(74,155,220,0.28)' : 'transparent', '&:hover': { backgroundColor: 'rgba(255,255,255,0.14)' } }}>
-              {label}
-            </Button>
-          ))}
-        </Box>
-      </Container>
+      </Drawer>
     </Box>
   );
 }

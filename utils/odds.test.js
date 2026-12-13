@@ -1,4 +1,4 @@
-import { fairProbs, formatLine, formatPrice, impliedProb, normalizeOdds, toNumber } from './odds';
+import { payout, priceFor, fairProbs, formatLine, formatPrice, impliedProb, normalizeOdds, toNumber } from './odds';
 
 test('reads American prices', () => {
   expect(toNumber('+120')).toBe(120);
@@ -52,4 +52,13 @@ test('normalises scoreboard and summary shapes', () => {
   expect(summary.moneyline).toMatchObject({ home: -155, away: 370, draw: 340 });
   expect(normalizeOdds(null)).toBeNull();
   expect(normalizeOdds({})).toBeNull();
+});
+
+test('returns and fair prices', () => {
+  expect(payout(120, 10)).toBeCloseTo(22);
+  expect(payout(-200, 10)).toBeCloseTo(15);
+  expect(priceFor(0.5)).toBeCloseTo(-100);
+  expect(priceFor(0.25)).toBeCloseTo(300);
+  // A bet at the fair price neither wins nor loses on average.
+  [0.2, 0.5, 0.73].forEach((p) => expect(p * payout(priceFor(p), 10)).toBeCloseTo(10));
 });

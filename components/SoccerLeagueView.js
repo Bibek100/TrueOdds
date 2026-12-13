@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import Ico from './Ico';
 import {
-  Alert, Box, Card, CardContent, Chip, CircularProgress, Paper, Table, TableBody,
+  Alert, Box, Card, CardContent, Chip, Paper, Table, TableBody,
   TableCell, TableHead, TableRow, Typography, Skeleton } from '@mui/material';
 import { getSoccerFixtures, getSoccerLeaders } from '../services/espn';
-import { fairProbs, formatPrice } from '../utils/odds';
+import MatchCard from './MatchCard';
+import { matchGrid } from './MatchBoard';
 
 const glass = {
   borderRadius: 4,
@@ -13,88 +14,7 @@ const glass = {
   boxShadow: '0 8px 32px rgba(0,0,0,0.1)',
   border: '1px solid rgba(255,255,255,0.2)',
 };
-const FORM_COLOR = { W: '#2e7d32', L: '#d32f2f', D: '#9e9e9e' };
 const dayKey = (iso) => new Date(iso).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-const timeOf = (iso) => new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-
-function FormDots({ form }) {
-  if (!form) return null;
-  return (
-    <Box sx={{ display: 'flex', gap: 0.4 }} aria-label={`Last five: ${form}`}>
-      {form.split('').slice(-5).map((r, i) => (
-        <Box key={i} sx={{ width: 18, height: 18, borderRadius: '50%', backgroundColor: FORM_COLOR[r] || '#bdbdbd', color: 'white', fontSize: 10, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{r}</Box>
-      ))}
-    </Box>
-  );
-}
-
-function TeamRow({ team, showScore, onSelect }) {
-  return (
-    <Box
-      onClick={() => onSelect(team.id)}
-      sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 0.75, px: 1, borderRadius: 2, cursor: 'pointer', '&:hover': { backgroundColor: 'rgba(25, 118, 210, 0.08)' } }}
-    >
-      {team.logo ? <Box component="img" src={team.logo} alt="" sx={{ width: 32, height: 32, objectFit: 'contain' }} /> : <Box sx={{ width: 32 }} />}
-      <Typography sx={{ flex: 1, fontWeight: 700, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={team.name}>{team.shortName || team.name}</Typography>
-      <FormDots form={team.form} />
-      {showScore && <Typography variant="h6" sx={{ fontWeight: 800, width: 24, textAlign: 'right' }}>{team.score ?? '-'}</Typography>}
-    </Box>
-  );
-}
-
-function MatchCard({ game, onSelect }) {
-  const ml = game.odds?.moneyline;
-  const hasOdds = ml && ml.home !== null && ml.draw !== null && ml.away !== null;
-  const probs = hasOdds ? fairProbs([ml.home, ml.draw, ml.away]) : null;
-  const best = probs ? Math.max(...probs) : null;
-  const sides = probs && [
-    { label: game.home.abbr || 'Home', p: probs[0], price: ml.home, color: '#1f6fb8' },
-    { label: 'Draw', p: probs[1], price: ml.draw, color: '#c5d3e0' },
-    { label: game.away.abbr || 'Away', p: probs[2], price: ml.away, color: '#7cc0f2' },
-  ];
-  const favourite = probs && [game.home.shortName, 'Draw', game.away.shortName][probs.indexOf(best)];
-  const state = game.status.state;
-
-  return (
-    <Card elevation={0} sx={{ borderRadius: 3, background: '#fff', boxShadow: '0 6px 24px rgba(0,0,0,0.14)' }}>
-      <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-          <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary' }}>
-            {state === 'pre' ? `${dayKey(game.date)} · ${timeOf(game.date)}` : `${dayKey(game.date)} · ${game.status.label}`}
-          </Typography>
-          {state === 'in' && <Chip label="LIVE" size="small" color="error" sx={{ fontWeight: 800 }} />}
-          {state === 'post' && <Chip label="Full time" size="small" variant="outlined" sx={{ fontWeight: 700 }} />}
-        </Box>
-
-        <TeamRow team={game.home} showScore={state !== 'pre'} onSelect={onSelect} />
-        <TeamRow team={game.away} showScore={state !== 'pre'} onSelect={onSelect} />
-
-        {sides ? (
-          <Box sx={{ mt: 1.5 }}>
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 1, mb: 1 }}>
-              {sides.map((s) => (
-                <Box key={s.label} sx={{ textAlign: 'center', p: 1, borderRadius: 2, backgroundColor: s.p === best ? '#eaf4fd' : '#f5f8fb', border: s.p === best ? '1.5px solid #1f6fb8' : '1.5px solid transparent' }}>
-                  <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', display: 'block' }}>{s.label}</Typography>
-                  <Typography variant="h6" sx={{ fontWeight: 800, lineHeight: 1.2, color: s.p === best ? '#1f6fb8' : 'text.primary' }}>{Math.round(s.p * 100)}%</Typography>
-                  <Typography variant="caption" sx={{ fontWeight: 600 }}>{formatPrice(s.price)}</Typography>
-                </Box>
-              ))}
-            </Box>
-            <Box sx={{ display: 'flex', height: 6, borderRadius: 3, overflow: 'hidden', mb: 1.5 }}>
-              {sides.map((s) => <Box key={s.label} sx={{ width: `${s.p * 100}%`, backgroundColor: s.color }} />)}
-            </Box>
-            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-              <Chip label={`Favourite: ${favourite}`} size="small" sx={{ fontWeight: 700, color: '#1f6fb8', backgroundColor: '#eaf4fd' }} />
-              {game.odds.total.line !== null && <Chip label={`Total goals ${game.odds.total.line}`} size="small" variant="outlined" sx={{ fontWeight: 600 }} />}
-            </Box>
-          </Box>
-        ) : state === 'pre' ? (
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>Odds not posted yet.</Typography>
-        ) : null}
-      </CardContent>
-    </Card>
-  );
-}
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 
@@ -139,6 +59,7 @@ function LeaderList({ title, icon, rows, valueLabel, otherLabel, otherKey, onSel
 export default function SoccerLeagueView({ league, leagueName, teams, onSelectTeam }) {
   const [state, setState] = useState({ loading: true, data: null });
   const [leaders, setLeaders] = useState(null);
+  const [stake, setStake] = useState(10);
 
   useEffect(() => {
     let cancelled = false;
@@ -169,7 +90,7 @@ export default function SoccerLeagueView({ league, leagueName, teams, onSelectTe
       <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.78)', mb: 2.5 }}>
         {state.data && !state.data.upcoming
           ? 'No matches in the next week, so here are the latest scores. Click a team to open its full page.'
-          : "Win chances are worked out from the bookmaker's prices. Click a team to open its full page."}
+          : "Win chances come from the bookmaker's prices with the margin taken out. Select a chance to see what a bet returns, or a team to open its page."}
       </Typography>
 
       {state.loading ? (
@@ -179,8 +100,8 @@ export default function SoccerLeagueView({ league, leagueName, teams, onSelectTe
       ) : days.length === 0 ? (
         <Alert severity="info" sx={{ borderRadius: 3, mb: 4 }}>No {leagueName} matches in the next week.</Alert>
       ) : (
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)', xl: 'repeat(4, 1fr)' }, gap: 2, mb: 4 }}>
-          {days.flatMap((day) => day.games).map((g) => <MatchCard key={g.id} game={g} onSelect={onSelectTeam} />)}
+        <Box sx={{ ...matchGrid, mb: 4 }}>
+          {days.flatMap((day) => day.games).map((g) => <MatchCard key={g.id} game={g} onOpenTeam={(_, id) => onSelectTeam(id)} stake={stake} onStake={setStake} />)}
         </Box>
       )}
 

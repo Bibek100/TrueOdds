@@ -60,10 +60,10 @@ function App() {
     <ThemeProvider theme={theme}>
       <CssBaseline />
       <div className="App" style={{ minHeight: '100vh', background: PAGE_BACKGROUND, backgroundAttachment: 'fixed' }}>
-        <NavBar league={league} page={legal} onHome={() => go('#/')} onOpenLeague={(l) => go(`#/league/${l}`)} onSearchPick={(o) => go(o.type === 'team' ? `#/league/${o.league}/team/${o.id}` : `#/league/${o.league}`)} />
+        <NavBar league={league} page={legal} onSearchPick={(o) => go(o.type === 'team' ? `#/league/${o.league}/team/${o.id}` : `#/league/${o.league}`)} />
         {league
           ? <StatsDashboard league={league} teamId={teamId} onLeagueChange={(l) => go(`#/league/${l}`)} onTeamChange={(l, id) => { window.location.hash = `#/league/${l}/team/${id}`; }} />
-          : legal === 'accuracy' ? <AccuracyPage /> : legal === 'race-to-1000' ? <LegendsPage /> : legal === 'road-to-500' ? <AssistCareerPage /> : legal === 'season-leaders' ? <SeasonLeadersPage /> : legal === 'nfl-records' ? <NflRecordsPage /> : legal === 'nfl-season-leaders' ? <NflSeasonLeadersPage /> : legal === 'how-it-works' ? <HowItWorksPage onOpenLeague={(l) => go(`#/league/${l}`)} /> : legal ? <LegalPage page={legal} /> : <HomePage onOpenLeague={(l) => go(`#/league/${l}`)} />}
+          : legal === 'accuracy' ? <AccuracyPage /> : legal === 'race-to-1000' ? <LegendsPage /> : legal === 'road-to-500' ? <AssistCareerPage /> : legal === 'season-leaders' ? <SeasonLeadersPage /> : legal === 'nfl-records' ? <NflRecordsPage /> : legal === 'nfl-season-leaders' ? <NflSeasonLeadersPage /> : legal === 'how-it-works' ? <HowItWorksPage onOpenLeague={(l) => go(`#/league/${l}`)} /> : legal ? <LegalPage page={legal} /> : <HomePage onOpenTeam={(l, id) => go(`#/league/${l}/team/${id}`)} />}
         <Footer />
       </div>
     </ThemeProvider>

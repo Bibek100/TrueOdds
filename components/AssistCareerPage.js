@@ -13,7 +13,7 @@ const h2 = { fontWeight: 800, color: 'white', letterSpacing: '-0.02em', fontSize
 const rate = (p) => (p.career.matches ? p.career.assists / p.career.matches : null);
 // A total is a minimum when ESPN did not record assists for a real share of the player's matches.
 const partial = (p) => (p.career.untracked || 0) >= 20;
-const shown = (p) => `${p.career.assists}${partial(p) ? '+' : ''}`;
+export const assistsLabel = (p) => `${p.career.assists}${partial(p) ? '+' : ''}`;
 const gap = (p) => {
   const y = p.career.untrackedYears || [];
   const span = y.length > 1 ? `${y[0]}–${String(y[y.length - 1] + 1).slice(2)}` : y.length ? `${y[0]}–${String(y[0] + 1).slice(2)}` : '';
@@ -43,7 +43,7 @@ function Contender({ player, place }) {
       </Box>
       <Box>
         <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, mb: 1 }}>
-          <Typography sx={{ color: 'white', fontWeight: 800, fontSize: { xs: '2.6rem', md: '3.2rem' }, lineHeight: 1, letterSpacing: '-0.03em' }}>{shown(player)}</Typography>
+          <Typography sx={{ color: 'white', fontWeight: 800, fontSize: { xs: '2.6rem', md: '3.2rem' }, lineHeight: 1, letterSpacing: '-0.03em' }}>{assistsLabel(player)}</Typography>
           <Typography sx={{ ...muted, fontWeight: 600 }}>of {ASSIST_TARGET} assists</Typography>
           <Typography sx={{ ml: 'auto', color: '#7cc0f2', fontWeight: 700 }}>{left > 0 ? `${left} to go` : 'Reached'}</Typography>
         </Box>
@@ -119,7 +119,7 @@ export default function AssistCareerPage() {
                 </Box>
                 <Box sx={{ display: { xs: 'none', md: 'block' } }}><Track player={p} /></Box>
                 <Typography sx={{ display: { xs: 'none', md: 'block' }, ...muted, fontSize: '0.8rem', textAlign: 'right', whiteSpace: 'nowrap' }}>{p.career.matches.toLocaleString('en-US')} matches</Typography>
-                <Typography sx={{ color: 'white', fontWeight: 800, fontSize: '1.1rem', textAlign: 'right' }}>{shown(p)}</Typography>
+                <Typography sx={{ color: 'white', fontWeight: 800, fontSize: '1.1rem', textAlign: 'right' }}>{assistsLabel(p)}</Typography>
               </Box>
             ))}
           </Box>
