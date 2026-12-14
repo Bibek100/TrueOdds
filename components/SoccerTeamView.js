@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import Comparison from './Comparison';
+import MatchTeam from './MatchTeam';
 import ResultStrip, { ResultHeading } from './ResultStrip';
 import { darkLogo } from '../utils/logos';
 import { C } from '../brand';
@@ -29,7 +30,7 @@ function ResultChip({ result, size = 28 }) {
 const sectionTitle = { fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: C.muted };
 const section = { px: { xs: 2.5, md: 4 }, py: { xs: 3, md: 3.5 }, borderTop: `1px solid ${C.line}` };
 
-function NextMatch({ match }) {
+function NextMatch({ match, teamId }) {
   const { home, away, odds, form, headToHead, stats, comparison = [] } = match;
   const sideOf = (t) => ({ logo: t.logo, abbreviation: t.shortName });
   const full = comparison.some((g) => g.name !== 'Season so far');
@@ -50,13 +51,7 @@ function NextMatch({ match }) {
         <Typography sx={{ textAlign: 'center', color: '#7cc0f2', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', fontSize: '0.72rem', mb: { xs: 2, md: 2.5 } }}>Next match</Typography>
         <Box sx={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', columnGap: { xs: 1.5, md: 4 } }}>
           {[home, away].map((t, i) => (
-            <Box key={t.id} sx={{ gridColumn: i === 0 ? 1 : 3, gridRow: 1, display: 'flex', flexDirection: { xs: 'column', md: i === 0 ? 'row-reverse' : 'row' }, alignItems: 'center', justifyContent: { md: 'flex-start' }, gap: { xs: 1, md: 2.5 }, textAlign: { xs: 'center', md: i === 0 ? 'right' : 'left' }, minWidth: 0 }}>
-              {t.logo && <Box component="img" {...darkLogo(t.logo)} alt="" sx={{ width: { xs: 56, md: 76 }, height: { xs: 56, md: 76 }, objectFit: 'contain', flexShrink: 0 }} />}
-              <Box sx={{ minWidth: 0 }}>
-                <Typography sx={{ fontWeight: 800, fontSize: { xs: '1.05rem', md: '1.6rem' }, lineHeight: 1.15, letterSpacing: '-0.01em' }}>{t.name}</Typography>
-                <Typography sx={{ color: 'rgba(255,255,255,0.7)', fontSize: { xs: '0.78rem', md: '0.9rem' }, mt: 0.25 }}>{[i === 0 ? 'Home' : 'Away', t.record].filter(Boolean).join(' · ')}</Typography>
-              </Box>
-            </Box>
+            <MatchTeam key={t.id} side={i === 0 ? 'left' : 'right'} name={t.name} logo={t.logo} detail={[i === 0 ? 'Home' : 'Away', t.record].filter(Boolean).join(' · ')} href={t.id === String(teamId) ? null : `#/league/${match.leagueKey}/team/${t.id}`} />
           ))}
           <Box sx={{ gridColumn: 2, gridRow: 1, textAlign: 'center', px: { xs: 0.5, md: 2 } }}>
             <Typography sx={{ fontWeight: 800, fontSize: { xs: '1.3rem', md: '2rem' }, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>{when.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</Typography>
@@ -202,10 +197,10 @@ export default function SoccerTeamView({ league, leagueName, team }) {
 
   return (
     <Box>
-      {nextMatch && <NextMatch match={nextMatch} />}
+      {nextMatch && <NextMatch match={nextMatch} teamId={team.id} />}
 
       <Fade in timeout={800}>
-        <Box sx={{ mb: 2.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
+        <Box id="season" sx={{ scrollMarginTop: 130, mb: 2.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
           <Typography variant="h5" component="h2" sx={{ fontWeight: 800, color: 'white', letterSpacing: '-0.02em' }}>Match by match</Typography>
           <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
             <Chip label={leagueName} sx={{ backgroundColor: 'rgba(255,255,255,0.1)', color: 'white', border: '1px solid rgba(255,255,255,0.18)', fontWeight: 700 }} />

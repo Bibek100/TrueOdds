@@ -5,6 +5,7 @@ import {
   TableCell, TableHead, TableRow, Typography, Skeleton } from '@mui/material';
 import { getSoccerFixtures, getSoccerLeaders } from '../services/espn';
 import MatchCard from './MatchCard';
+import { UclPlayoffRound } from './PlayoffRound';
 import { C } from '../brand';
 import { darkLogo } from '../utils/logos';
 import { matchGrid } from './MatchBoard';
@@ -106,6 +107,8 @@ export default function SoccerLeagueView({ league, leagueName, teams, onSelectTe
           {days.flatMap((day) => day.games).map((g) => <MatchCard key={g.id} game={g} onOpenTeam={(_, id) => onSelectTeam(id)} stake={stake} onStake={setStake} />)}
         </Box>
       )}
+
+      {league === 'uefa.champions' && <UclPlayoffRound teams={teams} onPick={onSelectTeam} />}
 
       {leaders && (leaders.goals.length > 0 || leaders.assists.length > 0) && (
         <Card sx={{ ...glass, mb: 4, mt: 1 }}>

@@ -92,7 +92,7 @@ const WeeklyTeamStats = ({ weeklyData, teamName, selectedLeague, teamId }) => {
 
       {/* Team Header with Ranking and Record */}
       <Fade in={true} timeout={500}>
-        <Card elevation={0} sx={{ mb: 2.5, background: 'transparent', boxShadow: 'none' }}>
+        <Card id="season" elevation={0} sx={{ scrollMarginTop: 130, mb: 2.5, background: 'transparent', boxShadow: 'none' }}>
           <CardContent sx={{ p: 0, '&:last-child': { pb: 0 } }}>
             <Box sx={{
               display: 'flex',

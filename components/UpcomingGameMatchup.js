@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { darkLogo } from '../utils/logos';
 import { Card, CardContent, Typography, Box, CircularProgress, Fade } from '@mui/material';
 import Comparison from './Comparison';
+import MatchTeam from './MatchTeam';
 import { C } from '../brand';
 import { getNflDivisions, getNflTeamRanks } from '../services/espn';
 import ESPNApiService from '../services/espnApi';
@@ -260,13 +260,7 @@ const UpcomingGameMatchup = ({ gameData, teamId, selectedLeague }) => {
           <Typography sx={{ textAlign: 'center', color: '#7cc0f2', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', fontSize: '0.72rem', mb: { xs: 2, md: 2.5 } }}>Next game</Typography>
           <Box sx={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', columnGap: { xs: 1.5, md: 4 } }}>
             {[matchupData.awayTeam, matchupData.homeTeam].map((t, i) => (
-              <Box key={t.team.id} sx={{ gridColumn: i === 0 ? 1 : 3, gridRow: 1, display: 'flex', flexDirection: { xs: 'column', md: i === 0 ? 'row-reverse' : 'row' }, alignItems: 'center', gap: { xs: 1, md: 2.5 }, textAlign: { xs: 'center', md: i === 0 ? 'right' : 'left' }, minWidth: 0 }}>
-                {t.team.logo && <Box component="img" {...darkLogo(t.team.logo)} alt="" sx={{ width: { xs: 56, md: 76 }, height: { xs: 56, md: 76 }, objectFit: 'contain', flexShrink: 0 }} />}
-                <Box sx={{ minWidth: 0 }}>
-                  <Typography sx={{ fontWeight: 800, fontSize: { xs: '1.05rem', md: '1.6rem' }, lineHeight: 1.15, letterSpacing: '-0.01em' }}>{t.team.displayName}</Typography>
-                  <Typography sx={{ color: 'rgba(255,255,255,0.7)', fontSize: { xs: '0.78rem', md: '0.9rem' }, mt: 0.25 }}>{[i === 0 ? 'Away' : 'Home', t.records?.find(r => r.name === 'overall')?.summary].filter(Boolean).join(' · ')}</Typography>
-                </Box>
-              </Box>
+              <MatchTeam key={t.team.id} side={i === 0 ? 'left' : 'right'} name={t.team.displayName} logo={t.team.logo} detail={[i === 0 ? 'Away' : 'Home', t.records?.find(r => r.name === 'overall')?.summary].filter(Boolean).join(' · ')} href={String(t.team.id) === String(teamId) ? null : `#/league/nfl/team/${t.team.id}`} />
             ))}
             <Box sx={{ gridColumn: 2, gridRow: 1, textAlign: 'center', px: { xs: 0.5, md: 2 } }}>
               <Typography sx={{ fontWeight: 800, fontSize: { xs: '1.3rem', md: '2rem' }, lineHeight: 1.1 }}>{new Date(matchupData.date).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</Typography>

@@ -4,6 +4,7 @@ import { C } from '../brand';
 import { getNflDivisions } from '../services/espn';
 import { darkLogo } from '../utils/logos';
 import Segmented from './Segmented';
+import { NflPlayoffRound } from './PlayoffRound';
 
 const num = { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
 const panel = { borderRadius: 3, backgroundColor: C.surface, border: `1px solid ${C.line}`, overflow: 'hidden' };
@@ -124,6 +125,7 @@ export default function NflTeams({ teams, onPick }) {
   const seeded = complete && divisions.every((d) => d.teams.every((t) => t.seed < 99));
 
   return (
+    <>
     <Box component="section" sx={{ mb: 5 }}>
       <Box sx={{ display: 'flex', alignItems: 'flex-end', flexWrap: 'wrap', gap: 2, mb: 2.5 }}>
         <Box sx={{ flex: '1 1 320px' }}>
@@ -162,5 +164,7 @@ export default function NflTeams({ teams, onPick }) {
       )}
       {complete && <Typography sx={{ color: C.muted, fontSize: '0.8rem', mt: 1.5 }}>Standings from ESPN, updated after every game.{divisions.some((d) => d.teams.some((t) => t.clincher)) ? ' Teams marked “Out” can no longer reach the playoffs.' : ''}</Typography>}
     </Box>
+    {seeded && <NflPlayoffRound conferences={conferences.map((name) => ({ name, teams: divisions.filter((d) => d.conference === name).flatMap((d) => d.teams) }))} byId={byId} onPick={onPick} />}
+    </>
   );
 }
