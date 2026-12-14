@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { darkLogo } from '../utils/logos';
 import { Card, CardContent, Typography, Box, CircularProgress, Fade } from '@mui/material';
 import Comparison from './Comparison';
-import { getNflDivisions } from '../services/espn';
+import { C } from '../brand';
+import { getNflDivisions, getNflTeamRanks } from '../services/espn';
 import ESPNApiService from '../services/espnApi';
 
 const UpcomingGameMatchup = ({ gameData, teamId, selectedLeague }) => {
@@ -26,10 +27,15 @@ const UpcomingGameMatchup = ({ gameData, teamId, selectedLeague }) => {
       const awayTeam = competition.competitors.find(c => c.homeAway === 'away');
 
       // Fetch team statistics, predictor data, and defensive yards allowed in parallel
-      const [homeStats, awayStats, predictor, homeDefensiveYards, awayDefensiveYards, divisions] = await Promise.all([
+      const [homeStats, awayStats, predictor, ranks] = await Promise.all([
         ESPNApiService.getNFLTeamStats(homeTeam.team.id),
         ESPNApiService.getNFLTeamStats(awayTeam.team.id),
         ESPNApiService.getGamePredictor(gameData.id).catch(() => null), // Predictor might not be available
+        getNflTeamRanks().catch(() => null)
+      ]);
+      const ranked = Boolean(ranks?.[homeTeam.team.id]?.defence.length && ranks?.[awayTeam.team.id]?.defence.length);
+      // Without the all-teams table, yards allowed are added up from opponents' games instead.
+      const [homeDefensiveYards, awayDefensiveYards, divisions] = ranked ? [null, null, []] : await Promise.all([
         ESPNApiService.calculateDefensiveYardsAllowed(homeTeam.team.id),
         ESPNApiService.calculateDefensiveYardsAllowed(awayTeam.team.id),
         getNflDivisions().catch(() => []) // points allowed come from the standings
@@ -41,6 +47,7 @@ const UpcomingGameMatchup = ({ gameData, teamId, selectedLeague }) => {
         awayTeam: { ...awayTeam, stats: awayStats, defensiveYards: awayDefensiveYards },
         predictor: predictor,
         divisions,
+        ranks: ranked ? ranks : null,
         date: gameData.date,
         venue: competition.venue
       });
@@ -200,6 +207,15 @@ const UpcomingGameMatchup = ({ gameData, teamId, selectedLeague }) => {
     return defensiveStats;
   };
 
+  // The ranked table first, then the stats only the team page carries.
+  const rowsFor = (t) => {
+    const attack = extractOffensiveStats(t.stats);
+    const defence = [...pointsAllowed(t.team.id), ...extractDefensiveStats(t.stats, t.defensiveYards)];
+    const table = matchupData.ranks?.[t.team.id];
+    if (!table) return { attack, defence };
+    return { attack: table.attack, defence: [...table.defence, ...defence.filter(s => ['Passes Defended', 'Forced Fumbles'].includes(s.name))] };
+  };
+
   const getWinProbability = (teamId, predictor) => {
     if (!predictor) return null;
 
@@ -233,10 +249,12 @@ const UpcomingGameMatchup = ({ gameData, teamId, selectedLeague }) => {
 
   const homeWinProb = getWinProbability(matchupData.homeTeam.team.id, matchupData.predictor);
   const awayWinProb = getWinProbability(matchupData.awayTeam.team.id, matchupData.predictor);
+  const awayRows = rowsFor(matchupData.awayTeam);
+  const homeRows = rowsFor(matchupData.homeTeam);
 
   return (
     <Fade in={true} timeout={600}>
-      <Card elevation={0} sx={{ borderRadius: 3, background: '#fff', boxShadow: '0 12px 40px rgba(0,0,0,0.28)', overflow: 'hidden' }}>
+      <Card elevation={0} sx={{ borderRadius: 3, color: C.text, backgroundColor: C.surface, backgroundImage: 'none', border: `1px solid ${C.line}`, boxShadow: '0 12px 40px rgba(0,0,0,0.28)', overflow: 'hidden' }}>
         {/* Scoreboard: away team, kick-off, home team. */}
         <Box sx={{ background: 'linear-gradient(180deg, #0f1c30 0%, #162a45 100%)', color: 'white', px: { xs: 2, md: 4 }, py: { xs: 3, md: 4 } }}>
           <Typography sx={{ textAlign: 'center', color: '#7cc0f2', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', fontSize: '0.72rem', mb: { xs: 2, md: 2.5 } }}>Next game</Typography>
@@ -263,32 +281,30 @@ const UpcomingGameMatchup = ({ gameData, teamId, selectedLeague }) => {
         </Box>
 
         {matchupData.predictor && (homeWinProb !== null || awayWinProb !== null) && (
-          <Box sx={{ px: { xs: 2.5, md: 4 }, py: { xs: 3, md: 3.5 }, borderBottom: '1px solid #e6eef7' }}>
+          <Box sx={{ px: { xs: 2.5, md: 4 }, py: { xs: 3, md: 3.5 }, borderBottom: `1px solid ${C.line}` }}>
             <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 2.5 }}>
-              <Typography component="h3" sx={{ fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#5b6b7f' }}>Win chance</Typography>
-              <Typography sx={{ fontSize: '0.8rem', color: '#5b6b7f' }}>ESPN matchup predictor</Typography>
+              <Typography component="h3" sx={{ fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: C.muted }}>Win chance</Typography>
+              <Typography sx={{ fontSize: '0.8rem', color: C.muted }}>ESPN matchup predictor</Typography>
             </Box>
             <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', mb: 1.5 }}>
               {[[matchupData.awayTeam, awayWinProb, 'left'], [matchupData.homeTeam, homeWinProb, 'right']].map(([t, p, align]) => (
                 <Box key={t.team.id} sx={{ textAlign: align }}>
-                  <Typography sx={{ fontWeight: 800, fontSize: { xs: '1.7rem', md: '2.4rem' }, lineHeight: 1.05, letterSpacing: '-0.02em', color: p > 50 ? '#1f6fb8' : '#0d1626' }}>{p?.toFixed(1)}%</Typography>
-                  <Typography sx={{ fontWeight: 600, fontSize: '0.9rem', color: '#0d1626' }}>{t.team.displayName}{p > 50 ? ' · favourite' : ''}</Typography>
+                  <Typography sx={{ fontWeight: 800, fontSize: { xs: '1.7rem', md: '2.4rem' }, lineHeight: 1.05, letterSpacing: '-0.02em', color: p > 50 ? C.good : C.text }}>{p?.toFixed(1)}%</Typography>
+                  <Typography sx={{ fontWeight: 600, fontSize: '0.9rem', color: C.text }}>{t.team.displayName}{p > 50 ? ' · favourite' : ''}</Typography>
                 </Box>
               ))}
             </Box>
             <Box sx={{ display: 'flex', gap: '2px', height: 10 }} role="img" aria-label={`${matchupData.awayTeam.team.displayName} ${awayWinProb?.toFixed(1)}%, ${matchupData.homeTeam.team.displayName} ${homeWinProb?.toFixed(1)}%`}>
-              <Box sx={{ width: `${awayWinProb}%`, backgroundColor: '#1f6fb8', borderRadius: '5px 0 0 5px' }} />
-              <Box sx={{ flex: 1, backgroundColor: '#7cc0f2', borderRadius: '0 5px 5px 0' }} />
+              <Box sx={{ width: `${awayWinProb}%`, backgroundColor: awayWinProb > homeWinProb ? C.good : C.faint, borderRadius: '5px 0 0 5px' }} />
+              <Box sx={{ flex: 1, backgroundColor: homeWinProb > awayWinProb ? C.good : C.faint, borderRadius: '0 5px 5px 0' }} />
             </Box>
           </Box>
         )}
 
         <CardContent sx={{ p: { xs: 2.5, md: 4 } }}>
-          {[
-            ['Attack', extractOffensiveStats(matchupData.awayTeam.stats), extractOffensiveStats(matchupData.homeTeam.stats)],
-            ['Defence', [...pointsAllowed(matchupData.awayTeam.team.id), ...extractDefensiveStats(matchupData.awayTeam.stats, matchupData.awayTeam.defensiveYards)], [...pointsAllowed(matchupData.homeTeam.team.id), ...extractDefensiveStats(matchupData.homeTeam.stats, matchupData.homeTeam.defensiveYards)]],
-          ].map(([name, away, home]) => <Comparison key={name} name={name} away={away} home={home} awayTeam={matchupData.awayTeam.team} homeTeam={matchupData.homeTeam.team} />)}
-          <Typography sx={{ color: '#5b6b7f', fontSize: '0.8rem' }}>The dark bar marks the better side of each row. # is the team's rank among all 32 teams, where the source gives one. Pass and rush yards allowed are worked out from opponents' games.</Typography>
+          <Comparison name="Attack" away={awayRows.attack} home={homeRows.attack} awayTeam={matchupData.awayTeam.team} homeTeam={matchupData.homeTeam.team} />
+          <Comparison name="Defence" away={awayRows.defence} home={homeRows.defence} awayTeam={matchupData.awayTeam.team} homeTeam={matchupData.homeTeam.team} />
+          <Typography sx={{ color: C.muted, fontSize: '0.8rem' }}>Green and the longer line mark the better team on each row. 1st to 32nd is the team's place among all NFL teams, 1st being best.</Typography>
         </CardContent>
       </Card>
     </Fade>

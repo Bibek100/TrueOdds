@@ -1,4 +1,5 @@
 import { normalizeOdds } from '../utils/odds';
+import { rankOf } from '../utils/compare';
 
 import { getSnapshot } from './snapshots';
 
@@ -272,6 +273,40 @@ export async function getNflDivisions() {
   })));
 }
 
+// Every team's attack and defence for the season, with each team's place among
+// all 32 worked out from the numbers themselves. Returns { teamId: { attack, defence } }.
+const NFL_TEAM_ROWS = {
+  attack: [
+    ['Points/Game', 'Own passing', 'totalPointsPerGame'], ['Total Yards/Game', 'Own passing', 'netYardsPerGame'],
+    ['Passing Yards/Game', 'Own passing', 'netPassingYardsPerGame'], ['Rushing Yards/Game', 'Own rushing', 'rushingYardsPerGame'],
+    ['Third downs made, %', 'Own miscellaneous', 'thirdDownConvPct'], ['Times lost the ball', 'Own miscellaneous', 'totalGiveaways', true],
+  ],
+  defence: [
+    ['Points Allowed/Game', 'Opponent passing', 'totalPointsPerGame', true], ['Total Yards Allowed/Game', 'Opponent passing', 'netYardsPerGame', true],
+    ['Pass Yards Allowed/Game', 'Opponent passing', 'netPassingYardsPerGame', true], ['Rush Yards Allowed/Game', 'Opponent rushing', 'rushingYardsPerGame', true],
+    ['Third downs allowed, %', 'Opponent miscellaneous', 'thirdDownConvPct', true], ['Sacks', 'Opponent passing', 'sacks'],
+    ['Interceptions', 'Own defensive interceptions', 'interceptions'],
+  ],
+};
+export async function getNflTeamRanks() {
+  const data = await getJson('https://site.web.api.espn.com/apis/common/v3/sports/football/nfl/statistics/byteam?region=us&lang=en&contentorigin=espn&limit=50', 10 * 60 * 1000);
+  const names = new Map((data.categories || []).map((c) => [c.name, c.names || []]));
+  const read = (team, category, stat) => {
+    const c = (team.categories || []).find((x) => x.displayName?.toLowerCase() === category);
+    const v = c?.values?.[(names.get(c.name) || []).indexOf(stat)];
+    return typeof v === 'number' ? v : null;
+  };
+  const teams = data.teams || [];
+  const out = Object.fromEntries(teams.map((t) => [String(t.team.id), { attack: [], defence: [] }]));
+  Object.entries(NFL_TEAM_ROWS).forEach(([part, list]) => list.forEach(([name, category, stat, lowerIsBetter = false]) => {
+    const values = teams.map((t) => read(t, category.toLowerCase(), stat));
+    if (!values.length || values.some((v) => v === null)) return;
+    const perGame = /Game|%/.test(name);
+    teams.forEach((t, i) => out[String(t.team.id)][part].push({ name, value: perGame ? values[i].toFixed(1) : String(values[i]), rank: values.length === 32 ? rankOf(values[i], values, lowerIsBetter) : null, lowerIsBetter }));
+  }));
+  return out;
+}
+
 // This season's player leaders, ten per list, from ESPN's own season totals.
 const NFL_LEADER_LISTS = [
   ['passingYards', 'Passing yards', 'Offence'], ['rushingYards', 'Rushing yards', 'Offence'], ['receivingYards', 'Receiving yards', 'Offence'],
@@ -329,7 +364,7 @@ export async function getSoccerTeams(slug) {
           goalDiff: stat('pointDifferential')?.displayValue ?? null,
           points: num('points'),
           note: entry.note?.description || null,
-          noteColor: entry.note?.color || null,
+          noteColor: entry.note?.color?.replace(/^#+/, '#') || null,
         },
       });
     });
@@ -462,6 +497,62 @@ async function getMatchExtras(slug, eventId, teamId) {
   return { goals, stats };
 }
 
+// Two teams compared over the season so far: points and goals with their place
+// in the table, and the fuller numbers (expected goals, chances, passing,
+// tackling) from ESPN's season feed. Rows a side has no number for are left out.
+// Returns [{ name, home: rows, away: rows }].
+export async function getSoccerComparison(slug, homeId, awayId, date) {
+  const when = new Date(date);
+  const season = when.getFullYear() - (when.getMonth() < 6 ? 1 : 0); // named after the year it starts
+  const feed = (id) => getJson(`https://sports.core.api.espn.com/v2/sports/soccer/leagues/${slug}/seasons/${season}/types/1/teams/${id}/statistics`, 10 * 60 * 1000)
+    .then((d) => new Map((d.splits?.categories || []).flatMap((c) => (c.stats || []).map((s) => [s.name, s.value]))))
+    .catch(() => new Map());
+  const [teams, ...feeds] = await Promise.all([getSoccerTeams(slug).catch(() => []), feed(homeId), feed(awayId)]);
+  const tables = teams.map((t) => t.table).filter((t) => t.played > 0);
+  const sides = [homeId, awayId].map((id, i) => {
+    const t = teams.find((x) => x.id === String(id))?.table;
+    const s = (name) => (typeof feeds[i].get(name) === 'number' ? feeds[i].get(name) : null);
+    const games = s('appearances');
+    const part = (a, b) => (a !== null && b ? a / b : null);
+    const perGame = (name) => part(s(name), games);
+    const share = (a, b) => { const p = part(s(a), s(b)); return p === null ? null : p * 100; };
+    const fromTable = (get, low) => (t?.played ? { value: get(t), rank: rankOf(get(t), tables.map(get), low), of: tables.length } : { value: null });
+    const row = (name, v, digits, lowerIsBetter = false) => {
+      const { value, ...place } = v !== null && typeof v === 'object' ? v : { value: v };
+      return { name, value: value === null || !Number.isFinite(value) ? null : value.toFixed(digits), lowerIsBetter, ...place };
+    };
+    return {
+      'Season so far': [
+        row('Points', t?.played ? { value: t.points, rank: t.position, of: tables.length } : null, 0),
+        row('Matches won', fromTable((x) => x.wins), 0),
+        row('Goal difference', fromTable((x) => x.goalsFor - x.goalsAgainst), 0),
+      ],
+      Attack: [
+        row('Goals per match', fromTable((x) => x.goalsFor / x.played), 2),
+        row('Expected goals per match', s('avgExpectedGoals'), 2),
+        row('Shots per match', perGame('totalShots'), 1),
+        row('Shots on target per match', perGame('shotsOnTarget'), 1),
+        row('Big chances per match', perGame('bigChanceCreated'), 1),
+        row('Possession, %', s('possessionPct'), 1),
+        row('Passes completed, %', share('accuratePasses', 'totalPasses'), 1),
+      ],
+      Defence: [
+        row('Goals conceded per match', fromTable((x) => x.goalsAgainst / x.played, true), 2, true),
+        row('Expected goals conceded per match', s('avgExpectedGoalsConceded'), 2, true),
+        row('Matches without conceding', s('cleanSheet'), 0),
+        row('Tackles won, %', share('effectiveTackles', 'totalTackles'), 1),
+        row('Interceptions per match', perGame('interceptions'), 1),
+        row('Yellow cards per match', perGame('yellowCards'), 1, true),
+      ],
+    };
+  });
+  return Object.keys(sides[0]).map((name) => {
+    const [home, away] = sides.map((x) => x[name]);
+    const both = (_, i) => home[i].value !== null && away[i].value !== null;
+    return { name, home: home.filter(both), away: away.filter(both) };
+  }).filter((g) => g.home.length);
+}
+
 // A team's season in one competition: finished matches (with scorers) and the next fixture.
 export async function getSoccerTeamSeason(slug, teamId) {
   const [played, upcoming] = await Promise.all([
@@ -504,6 +595,7 @@ export async function getSoccerTeamSeason(slug, teamId) {
 
   let nextMatch = null;
   if (next) nextMatch = await getGameDetail(soccerLeague(slug), next.id).catch(() => null);
+  if (nextMatch) nextMatch.comparison = await getSoccerComparison(slug, nextMatch.home.id, nextMatch.away.id, nextMatch.date).catch(() => []);
 
   const w = matches.filter((m) => m.result === 'W').length;
   const d = matches.filter((m) => m.result === 'D').length;

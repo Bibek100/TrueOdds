@@ -1,50 +1,56 @@
 import React from 'react';
 import { Box, Typography } from '@mui/material';
+import { C } from '../brand';
+import { darkLogo } from '../utils/logos';
+import { compareRows } from '../utils/compare';
 
 const label = (name) => { const t = name.replace('/Game', ' per game'); return t[0] + t.slice(1).toLowerCase(); };
+const place = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
 
-// Two teams' numbers on one line each, the first team on the left,
-// bars growing out from the middle, the better side dark.
+// Two teams' numbers on one line each, the first team on the left. Green is
+// always the stronger side, and the longer line always belongs to it.
 export default function Comparison({ name, away, home, awayTeam, homeTeam }) {
-  const rows = away.map((a) => ({ a, h: home.find((x) => x.name === a.name) })).filter((r) => r.h);
+  const { rows, wins } = compareRows(away, home);
   if (!rows.length) return null;
-  const num = (v) => parseFloat(String(v).replace(/,/g, ''));
-  const grid = { display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: '1fr 240px 1fr' }, columnGap: { xs: '3px', md: 2 }, alignItems: 'center' };
-  return (
-    <Box component="section" sx={{ mb: 4 }}>
-      <Box sx={{ ...grid, pb: 1.25, borderBottom: '2px solid #0f1c30' }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}><Box component="img" src={awayTeam.logo} alt="" sx={{ width: 26, height: 26, objectFit: 'contain' }} /><Typography sx={{ fontWeight: 700 }}>{awayTeam.abbreviation}</Typography></Box>
-        <Typography component="h3" sx={{ gridRow: { xs: 1, md: 'auto' }, gridColumn: { xs: '1 / 3', md: 'auto' }, textAlign: 'center', fontWeight: 800, fontSize: '1.15rem', letterSpacing: '-0.01em' }}>{name}</Typography>
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1 }}><Typography sx={{ fontWeight: 700 }}>{homeTeam.abbreviation}</Typography><Box component="img" src={homeTeam.logo} alt="" sx={{ width: 26, height: 26, objectFit: 'contain' }} /></Box>
+  const leader = wins.a === wins.h ? null : wins.a > wins.h ? 'a' : 'h';
+
+  const teamHead = (team, key) => (
+    <Box sx={{ display: 'flex', flexDirection: key === 'a' ? 'row' : 'row-reverse', alignItems: 'center', gap: 1, minWidth: 0 }}>
+      {team.logo && <Box component="img" {...darkLogo(team.logo)} alt="" sx={{ width: 30, height: 30, objectFit: 'contain', flexShrink: 0 }} />}
+      <Box sx={{ minWidth: 0, textAlign: key === 'a' ? 'left' : 'right' }}>
+        <Typography noWrap sx={{ fontWeight: 700, lineHeight: 1.2 }}>{team.abbreviation}</Typography>
+        <Typography sx={{ fontSize: '0.8rem', lineHeight: 1.3, fontWeight: 600, color: leader === key ? C.good : C.muted }}>Better in {wins[key]} of {rows.length}</Typography>
       </Box>
-      {rows.map(({ a, h }) => {
-        const [av, hv] = [num(a.value) || 0, num(h.value) || 0];
-        const max = Math.max(av, hv) || 1;
-        const better = av === hv ? null : (av > hv) !== Boolean(a.lowerIsBetter) ? 'a' : 'h';
-        const side = (stat, v, key) => {
-          const left = key === 'a';
-          const wins = better === key;
-          return (
-            <Box sx={{ display: 'flex', flexDirection: left ? 'row' : 'row-reverse', alignItems: 'center', gap: { xs: 0.75, md: 1.5 }, minWidth: 0, gridRow: { xs: 2, md: 'auto' } }}>
-              <Typography sx={{ width: { xs: 48, md: 62 }, flexShrink: 0, textAlign: left ? 'left' : 'right', fontWeight: wins ? 800 : 500, fontSize: { xs: '0.95rem', md: '1.1rem' }, color: wins ? '#0d1626' : '#5b6b7f', fontVariantNumeric: 'tabular-nums' }}>{stat.value}</Typography>
-              <Typography sx={{ width: 30, flexShrink: 0, textAlign: left ? 'left' : 'right', fontSize: '0.78rem', fontWeight: 600, color: '#5b6b7f', fontVariantNumeric: 'tabular-nums' }}>{stat.rank && stat.rank <= 32 ? `#${stat.rank}` : ''}</Typography>
-              <Box sx={{ flex: 1, display: 'flex', justifyContent: left ? 'flex-end' : 'flex-start', height: 14, backgroundColor: '#eef3f9', borderRadius: left ? '4px 0 0 4px' : '0 4px 4px 0' }}>
-                <Box sx={{ width: `${(Math.max(v, 0) / max) * 100}%`, backgroundColor: wins ? '#1f6fb8' : '#b4cbe3', borderRadius: left ? '4px 0 0 4px' : '0 4px 4px 0' }} />
-              </Box>
-            </Box>
-          );
-        };
-        return (
-          <Box key={a.name} sx={{ ...grid, py: 1.25, borderBottom: '1px solid #e6eef7' }}>
-            {side(a, av, 'a')}
-            <Box sx={{ textAlign: 'center', gridRow: { xs: 1, md: 'auto' }, gridColumn: { xs: '1 / 3', md: 'auto' }, mb: { xs: 0.5, md: 0 } }}>
-              <Typography sx={{ fontWeight: 600, fontSize: '0.92rem', lineHeight: 1.3 }}>{label(a.name)}</Typography>
-              {a.lowerIsBetter && <Typography sx={{ fontSize: '0.74rem', color: '#5b6b7f', lineHeight: 1.2 }}>fewer is better</Typography>}
-            </Box>
-            {side(h, hv, 'h')}
+    </Box>
+  );
+  const number = (stat, key, better) => (
+    <Box sx={{ display: 'flex', flexDirection: key === 'a' ? 'row' : 'row-reverse', alignItems: 'baseline', gap: { xs: 0.6, md: 1 }, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+      <Typography component="span" sx={{ fontWeight: better === key ? 800 : 500, fontSize: { xs: '1rem', md: '1.12rem' }, color: better === key ? C.good : C.text }}>{stat.value}</Typography>
+      {stat.rank >= 1 && stat.rank <= (stat.of || 32) && <Typography component="span" sx={{ fontSize: { xs: '0.74rem', md: '0.84rem' }, color: C.muted }}>{place(stat.rank)}</Typography>}
+    </Box>
+  );
+  const line = (key, share, better) => <Box sx={{ width: `${share * 100}%`, height: better === key ? 5 : 3, borderRadius: 3, backgroundColor: better === key ? C.good : C.faint }} />;
+
+  return (
+    <Box component="section" sx={{ mb: 4, color: C.text }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr) minmax(0, 1fr)', md: 'minmax(0, 1fr) auto minmax(0, 1fr)' }, alignItems: 'center', gap: 1, px: { xs: 1.25, md: 2 }, py: 1.25, mb: 0.5, borderRadius: 2, backgroundColor: C.raised }}>
+        {teamHead(awayTeam, 'a')}
+        <Typography component="h3" sx={{ gridRow: 1, gridColumn: { xs: '1 / 3', md: 2 }, textAlign: 'center', fontWeight: 800, fontSize: { xs: '1.05rem', md: '1.25rem' }, letterSpacing: '-0.01em' }}>{name}</Typography>
+        {teamHead(homeTeam, 'h')}
+      </Box>
+      {rows.map(({ a, h, better, share }) => (
+        <Box key={a.name} sx={{ px: { xs: 1.25, md: 2 }, pt: 1.4 }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'baseline', gap: 1, mb: 0.75 }}>
+            {number(a, 'a', better)}
+            <Typography sx={{ textAlign: 'center', fontWeight: 600, fontSize: { xs: '0.82rem', md: '0.95rem' }, lineHeight: 1.25 }}>
+              {label(a.name)}
+              {a.lowerIsBetter && <Box component="span" sx={{ display: { xs: 'block', md: 'inline' }, ml: { md: 0.75 }, color: C.muted, fontWeight: 500, fontSize: '0.76rem' }}>fewer is better</Box>}
+            </Typography>
+            {number(h, 'h', better)}
           </Box>
-        );
-      })}
+          <Box aria-hidden sx={{ display: 'flex', alignItems: 'center', gap: '8px', height: 5 }}>{line('a', share, better)}{line('h', 1 - share, better)}</Box>
+        </Box>
+      ))}
     </Box>
   );
 }

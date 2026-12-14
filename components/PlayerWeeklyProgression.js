@@ -1,5 +1,6 @@
 import React from 'react';
 import { Accordion, AccordionSummary, AccordionDetails } from '@mui/material';
+import { C } from '../brand';
 import { ExpandMore } from '@mui/icons-material';
 import {
   Card, CardContent, Typography, Box, Table, TableBody,
@@ -14,44 +15,44 @@ const PlayerWeeklyProgression = ({ weeklyData, teamName }) => {
     weeklyData.forEach(week => {
       // Passing
       week.passing?.forEach(p => {
-        if (!players[p.name]) {
-          players[p.name] = {
+        if (!players['Passing ' + p.name]) {
+          players['Passing ' + p.name] = {
             name: p.name,
             type: 'Passing',
             yards: {},
             tds: {}
           };
         }
-        players[p.name].yards[week.week] = p.yards || 0;
-        players[p.name].tds[week.week] = p.touchdowns || 0;
+        players['Passing ' + p.name].yards[week.week] = p.yards || 0;
+        players['Passing ' + p.name].tds[week.week] = p.td || 0;
       });
 
       // Rushing
       week.rushing?.forEach(p => {
-        if (!players[p.name]) {
-          players[p.name] = {
+        if (!players['Rushing ' + p.name]) {
+          players['Rushing ' + p.name] = {
             name: p.name,
             type: 'Rushing',
             yards: {},
             tds: {}
           };
         }
-        players[p.name].yards[week.week] = p.yards || 0;
-        players[p.name].tds[week.week] = p.td || 0;
+        players['Rushing ' + p.name].yards[week.week] = p.yards || 0;
+        players['Rushing ' + p.name].tds[week.week] = p.td || 0;
       });
 
       // Receiving
       week.receiving?.forEach(p => {
-        if (!players[p.name]) {
-          players[p.name] = {
+        if (!players['Receiving ' + p.name]) {
+          players['Receiving ' + p.name] = {
             name: p.name,
             type: 'Receiving',
             yards: {},
             tds: {}
           };
         }
-        players[p.name].yards[week.week] = p.yards || 0;
-        players[p.name].tds[week.week] = p.td || 0;
+        players['Receiving ' + p.name].yards[week.week] = p.yards || 0;
+        players['Receiving ' + p.name].tds[week.week] = p.td || 0;
       });
     });
 
@@ -84,50 +85,42 @@ const PlayerWeeklyProgression = ({ weeklyData, teamName }) => {
   if (filteredPlayers.length === 0) return null;
 
   return (
-    <Accordion disableGutters elevation={0} sx={{ mt: 4, borderRadius: '12px !important', background: 'white', '&:before': { display: 'none' } }}>
+    <Accordion disableGutters elevation={0} sx={{ mt: 4, borderRadius: '12px !important', backgroundColor: C.surface, border: `1px solid ${C.line}`, '&:before': { display: 'none' } }}>
       <AccordionSummary expandIcon={<ExpandMore />} sx={{ px: 3 }}>
         <Box>
           <Typography variant="h6" sx={{ fontWeight: 700 }}>Player numbers, week by week</Typography>
-          <Typography variant="body2" color="text.secondary">Yards and touchdowns for each regular scorer in every game so far.</Typography>
+          <Typography variant="body2" color="text.secondary">Yards in every game for the regular scorers, with touchdowns in green underneath.</Typography>
         </Box>
       </AccordionSummary>
       <AccordionDetails sx={{ px: 3, pb: 3 }}>
 
         <Box sx={{ overflowX: 'auto' }}>
-          <Table size="small">
+          <Table size="small" sx={{ '& .MuiTableCell-root': { px: 0.75 }, '& tbody tr:last-of-type .MuiTableCell-root': { borderBottom: 0 } }}>
             <TableHead>
               <TableRow>
-                <TableCell sx={{ fontWeight: 700, minWidth: 180 }}>Player</TableCell>
-                <TableCell sx={{ fontWeight: 700 }}>Stat</TableCell>
-                <TableCell sx={{ fontWeight: 700 }}>Weekly Values</TableCell>
+                <TableCell sx={{ position: 'sticky', left: 0, zIndex: 1, backgroundColor: C.surface, color: C.muted, minWidth: 130 }}>Player</TableCell>
+                {allWeeks.map(week => <TableCell key={week} align="right" title={`Week ${week}`} sx={{ color: C.muted, minWidth: 44 }}>W{week}</TableCell>)}
+                <TableCell align="right" sx={{ fontWeight: 700, minWidth: 60 }}>Total</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              {filteredPlayers.map((player, idx) => {
-                const yardValues = allWeeks.map(week => player.yards[week] || 0);
-                const tdValues = allWeeks.map(week => player.tds[week] || 0);
-
+              {filteredPlayers.map(player => {
+                const total = (values) => allWeeks.reduce((sum, week) => sum + (Number(values[week]) || 0), 0);
+                const cell = (yards, tds, strong) => (
+                  <>
+                    <Box component="span" sx={{ display: 'block', fontWeight: strong ? 800 : 500, color: yards || strong ? C.text : C.faint }}>{yards ?? '–'}</Box>
+                    <Box component="span" sx={{ display: 'block', minHeight: '1.2em', fontSize: '0.74rem', fontWeight: 700, color: C.good, whiteSpace: 'nowrap' }}>{Number(tds) > 0 ? `${tds} TD` : ''}</Box>
+                  </>
+                );
                 return (
-                  <React.Fragment key={idx}>
-                    <TableRow>
-                      <TableCell sx={{ fontWeight: 600 }} rowSpan={2}>
-                        {player.name}
-                        <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>
-                          {player.type}
-                        </Typography>
-                      </TableCell>
-                      <TableCell>Yards</TableCell>
-                      <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.9rem' }}>
-                        {yardValues.join(', ')}
-                      </TableCell>
-                    </TableRow>
-                    <TableRow>
-                      <TableCell>TD</TableCell>
-                      <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.9rem', color: '#d32f2f' }}>
-                        {tdValues.join(', ')}
-                      </TableCell>
-                    </TableRow>
-                  </React.Fragment>
+                  <TableRow key={`${player.type} ${player.name}`} sx={{ '& .MuiTableCell-root': { verticalAlign: 'top', fontVariantNumeric: 'tabular-nums' } }}>
+                    <TableCell sx={{ position: 'sticky', left: 0, zIndex: 1, backgroundColor: C.surface, fontWeight: 700 }}>
+                      {player.name}
+                      <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>{player.type}</Typography>
+                    </TableCell>
+                    {allWeeks.map(week => <TableCell key={week} align="right">{cell(player.yards[week], player.tds[week])}</TableCell>)}
+                    <TableCell align="right">{cell(total(player.yards).toLocaleString('en-US'), total(player.tds), true)}</TableCell>
+                  </TableRow>
                 );
               })}
             </TableBody>

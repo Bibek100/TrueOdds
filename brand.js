@@ -14,4 +14,7 @@ export const C = {
   skyLight: '#7cc0f2',
   skyDeep: '#1f6fb8',
   gold: '#f3c95b',
+  good: '#3ddc91', // the stronger side of a comparison
+  bad: '#f2837b', // a defeat
+  faint: '#4d607b', // the other side
 };

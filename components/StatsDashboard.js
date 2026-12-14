@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { darkLogo } from '../utils/logos';
+import { C } from '../brand';
 import {
   Skeleton, Container, Typography, Box, Alert, Fade
 } from "@mui/material";
@@ -19,17 +20,24 @@ import NewsSection from "./NewsSection";
 // Custom theme
 const theme = createTheme({
   palette: {
-    primary: { main: '#1976d2' },
-    secondary: { main: '#ff6b35' },
-    background: { default: '#f5f7fa' },
+    mode: 'dark',
+    primary: { main: C.skyLight },
+    success: { main: C.good },
+    background: { default: C.ink, paper: C.surface },
+    text: { primary: C.text, secondary: C.muted },
+    divider: C.line,
   },
   typography: {
     fontFamily: 'Inter, "Segoe UI", Roboto, Arial, sans-serif',
     button: { textTransform: 'none' },
-    h3: { fontWeight: 700, color: '#1a202c' },
+    h3: { fontWeight: 700 },
     h6: { fontWeight: 600 },
   },
   shape: { borderRadius: 4 },
+  components: {
+    MuiPaper: { styleOverrides: { root: { backgroundImage: 'none' } } },
+    MuiTableCell: { styleOverrides: { root: { borderBottomColor: C.line } } },
+  },
 });
 
 const StatsDashboard = ({ league = "nfl", teamId = null, onLeagueChange, onTeamChange }) => {

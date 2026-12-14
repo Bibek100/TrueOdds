@@ -1,11 +1,14 @@
-import React from "react";
+import React, { useState } from "react";
 import Ico from './Ico';
+import { C } from '../brand';
 import {
-  Card, CardContent, Typography, Box, Divider, Table, TableHead, TableBody,
+  Card, CardContent, Typography, Box, Table, TableHead, TableBody,
   TableRow, TableCell, Chip, Paper, Fade
 } from "@mui/material";
 import { createTheme } from '@mui/material/styles';
 import PlayersTable from "./PlayersTable";
+import ResultStrip, { ResultHeading } from "./ResultStrip";
+import { darkLogo } from "../utils/logos";
 import UpcomingGameMatchup from "./UpcomingGameMatchup";
 import PlayerWeeklyProgression from "./PlayerWeeklyProgression";
 
@@ -18,6 +21,11 @@ const WeeklyTeamStats = ({ weeklyData, teamName, selectedLeague, teamId }) => {
   // Get team ranking and record from first week's data (same for all weeks)
   const teamRanking = weeklyData.length > 0 ? weeklyData[0].teamRanking : null;
   const teamRecord = weeklyData.length > 0 ? weeklyData[0].teamRecord : null;
+
+  // The game shown in full: the one picked, or the latest one played.
+  const [picked, setPicked] = useState(null);
+  const played = weeklyData.filter(week => week.result);
+  const shown = played.find(week => week.week === picked) || played[played.length - 1];
 
   // Find upcoming game (game with status.state === 'pre')
   const upcomingGame = weeklyData.find(week => week.gameStatus === 'pre');
@@ -119,121 +127,40 @@ const WeeklyTeamStats = ({ weeklyData, teamName, selectedLeague, teamId }) => {
         </Card>
       </Fade>
 
-      {/* Weekly Cards */}
-      <Box sx={{
-        display: 'flex', overflowX: 'auto', gap: 3, py: 2, mt: 1, mb: 4,
-        '&::-webkit-scrollbar': { height: 8 },
-        '&::-webkit-scrollbar-track': { backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 4 },
-        '&::-webkit-scrollbar-thumb': { backgroundColor: 'rgba(255,255,255,0.3)', borderRadius: 4 }
-      }}>
-        {weeklyData.map((week, index) => (
-          <Fade in={true} timeout={600 + (index * 200)} key={week.week}>
-            <Card sx={{
-              minWidth: 340, maxWidth: 360, flex: "0 0 auto",
-              borderRadius: 4,
-              background: '#fff',
-              backdropFilter: 'blur(10px)',
-              boxShadow: '0 8px 32px rgba(0,0,0,0.1)',
-              border: '1px solid rgba(255,255,255,0.2)',
-              transition: 'all 0.3s ease',
-              '&:hover': {
-                transform: 'translateY(-4px)',
-                boxShadow: '0 12px 40px rgba(0,0,0,0.15)'
-              }
-            }}>
-              <CardContent sx={{ p: 3 }}>
-                <Box sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  mb: 2
-                }}>
-                  <Typography variant="h6" sx={{ fontWeight: 700, color: 'primary.main' }}>
-                    Week {week.week}
-                  </Typography>
-                  <Chip
-                    label={`vs ${week.opponent}`}
-                    color={week.opponent === 'BYE' ? 'default' : 'primary'}
-                    variant="outlined"
-                    size="small"
-                    sx={{ fontWeight: 600 }}
-                  />
-                </Box>
-
-                {/* Game Result and Score */}
-                {week.result && week.teamScore !== undefined && week.opponentScore !== undefined && (
-                  <Box sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 2,
-                    mb: 2,
-                    p: 2,
-                    borderRadius: 2,
-                    backgroundColor: week.result === 'W' ? 'rgba(46, 125, 50, 0.1)' : (week.result === 'L' ? 'rgba(211, 47, 47, 0.1)' : 'rgba(158, 158, 158, 0.1)'),
-                    border: `2px solid ${week.result === 'W' ? '#2e7d32' : (week.result === 'L' ? '#d32f2f' : '#9e9e9e')}`
-                  }}>
-                    <Chip
-                      label={week.result}
-                      sx={{
-                        fontWeight: 800,
-                        fontSize: '1rem',
-                        backgroundColor: week.result === 'W' ? '#2e7d32' : (week.result === 'L' ? '#d32f2f' : '#9e9e9e'),
-                        color: 'white',
-                        width: 40,
-                        height: 40,
-                        '& .MuiChip-label': { px: 0 }
-                      }}
-                    />
-                    <Typography variant="h5" sx={{ fontWeight: 700, color: 'text.primary' }}>
-                      {week.teamScore} - {week.opponentScore}
-                    </Typography>
-                  </Box>
-                )}
-
-                {week.date && (
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      color: 'text.secondary',
-                      fontWeight: 500,
-                      display: 'block',
-                      mb: 2
-                    }}
-                  >
-                    {formatDate(week.date)}
-                  </Typography>
-                )}
-                
-                <Divider sx={{ my: 2, opacity: 0.6 }} />
-                
-                <Box sx={{ '& > *:not(:last-child)': { mb: 2 } }}>
-                  <Box>
-                    <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#1976d2', mb: 1 }}>
-                      <Ico e="🎯" />Passing
-                    </Typography>
-                    <PlayersTable data={week.passing} statType="passing" />
-                  </Box>
-                  
-                  <Box>
-                    <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#2e7d32', mb: 1 }}>
-                      <Ico e="🏃" />Rushing
-                    </Typography>
-                    <PlayersTable data={week.rushing} statType="rushing" />
-                  </Box>
-                  
-                  <Box>
-                    <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#ed6c02', mb: 1 }}>
-                      <Ico e="🙌" />Receiving
-                    </Typography>
-                    <PlayersTable data={week.receiving} statType="receiving" />
-                  </Box>
-                </Box>
-              </CardContent>
-            </Card>
-          </Fade>
-        ))}
-      </Box>
+      {/* Every week at a glance, then the picked game in full */}
+      <ResultStrip
+        label="Games this season"
+        selected={shown?.week}
+        onSelect={setPicked}
+        items={weeklyData.map(week => ({
+          key: week.week,
+          label: `Week ${week.week}`,
+          opponent: week.opponent === 'BYE' ? '' : week.opponent,
+          result: week.result,
+          score: week.result ? `${week.teamScore}–${week.opponentScore}` : '',
+          note: week.opponent === 'BYE' ? 'No game' : formatDate(week.date)
+        }))}
+      />
+      {shown && (
+        <Card sx={{ mb: 4, borderRadius: 3, backgroundColor: C.surface, boxShadow: 'none', border: `1px solid ${C.line}` }}>
+          <ResultHeading
+            title={`Week ${shown.week}`}
+            date={formatDate(shown.date)}
+            opponent={shown.opponentName || shown.opponent}
+            result={shown.result}
+            score={`${shown.teamScore}–${shown.opponentScore}`}
+            logo={selectedLeague === 'nfl' && <Box component="img" key={shown.opponent} {...darkLogo(`https://a.espncdn.com/i/teamlogos/nfl/500/${String(shown.opponent).toLowerCase()}.png`)} alt="" sx={{ width: 44, height: 44, objectFit: 'contain' }} />}
+          />
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' }, gap: { xs: 3, md: 5 }, px: { xs: 2, md: 3 }, py: 2.5 }}>
+            {[['Passing', '🎯', shown.passing], ['Rushing', '🏃', shown.rushing], ['Receiving', '🙌', shown.receiving]].map(([name, icon, rows]) => (
+              <Box key={name} sx={{ minWidth: 0 }}>
+                <Typography component="h4" sx={{ fontWeight: 700, color: C.skyLight, mb: 0.5 }}><Ico e={icon} />{name}</Typography>
+                <PlayersTable data={rows} statType={name.toLowerCase()} />
+              </Box>
+            ))}
+          </Box>
+        </Card>
+      )}
 
       {/* Player Weekly Progression */}
       <PlayerWeeklyProgression weeklyData={weeklyData} teamName={teamName} />
@@ -243,42 +170,27 @@ const WeeklyTeamStats = ({ weeklyData, teamName, selectedLeague, teamId }) => {
         <Card sx={{ 
           mt: 4,
           borderRadius: 4,
-          background: '#fff',
-          backdropFilter: 'blur(10px)',
-          boxShadow: '0 8px 32px rgba(0,0,0,0.1)',
-          border: '1px solid rgba(255,255,255,0.2)'
+          backgroundColor: C.surface,
+          boxShadow: 'none',
+          border: `1px solid ${C.line}`
         }}>
-          <CardContent sx={{ p: 4 }}>
-            <Typography variant="h4" sx={{ 
-              fontWeight: 800, 
-              mb: 3, 
-              textAlign: 'center',
-              background: 'linear-gradient(45deg, #4a9bdc, #1f6fb8)',
-              backgroundClip: 'text',
-              color: 'transparent',
-              WebkitBackgroundClip: 'text',
-              WebkitTextFillColor: 'transparent'
-            }}>
-              <Ico e="🏆" />{teamName} Top Touchdown Scorers
+          <CardContent sx={{ p: { xs: 2, md: 4 } }}>
+            <Typography variant="h5" component="h2" sx={{ fontWeight: 800, letterSpacing: '-0.02em' }}>
+              {teamName} top touchdown scorers
             </Typography>
-            <Typography variant="subtitle1" sx={{ 
-              textAlign: 'center', 
-              color: 'text.secondary', 
-              mb: 4,
-              fontWeight: 500
-            }}>
-              (Rushing & Receiving Only)
+            <Typography sx={{ color: 'text.secondary', mb: 2.5 }}>
+              Rushing and receiving touchdowns. Passes thrown are not counted.
             </Typography>
             
             {topScorers.length > 0 ? (
               <Paper sx={{ 
                 borderRadius: 3,
-                overflow: 'hidden',
-                background: 'rgba(255,255,255,0.8)'
+                overflow: 'auto',
+                backgroundColor: 'transparent', boxShadow: 'none'
               }}>
-                <Table sx={{ maxWidth: 1000, margin: '0 auto' }}>
+                <Table sx={{ '& tbody tr:last-of-type .MuiTableCell-root': { borderBottom: 0 } }}>
                   <TableHead>
-                    <TableRow sx={{ backgroundColor: 'rgba(25, 118, 210, 0.1)' }}>
+                    <TableRow sx={{ backgroundColor: C.raised }}>
                       <TableCell sx={{ fontWeight: 700, fontSize: '1rem' }}>Rank</TableCell>
                       <TableCell sx={{ fontWeight: 700, fontSize: '1rem' }}>Player</TableCell>
                       <TableCell sx={{ fontWeight: 700, fontSize: '1rem', textAlign: 'center' }}>Total TDs</TableCell>
@@ -290,8 +202,8 @@ const WeeklyTeamStats = ({ weeklyData, teamName, selectedLeague, teamId }) => {
                   <TableBody>
                     {topScorers.map((scorer, index) => (
                       <TableRow key={scorer.name} sx={{ 
-                        backgroundColor: index < 3 ? 'rgba(255, 193, 7, 0.1)' : 'inherit',
-                        '&:hover': { backgroundColor: 'rgba(25, 118, 210, 0.05)' },
+                        backgroundColor: index < 3 ? 'rgba(243,201,91,0.06)' : 'inherit',
+                        '&:hover': { backgroundColor: 'rgba(74,155,220,0.14)' },
                         transition: 'background-color 0.2s ease'
                       }}>
                         <TableCell>
@@ -318,7 +230,7 @@ const WeeklyTeamStats = ({ weeklyData, teamName, selectedLeague, teamId }) => {
                         </TableCell>
                         <TableCell sx={{ textAlign: 'center' }}>
                           <Typography sx={{ 
-                            color: '#2e7d32', 
+                            color: C.text,
                             fontWeight: 600,
                             fontSize: '1rem'
                           }}>
@@ -327,7 +239,7 @@ const WeeklyTeamStats = ({ weeklyData, teamName, selectedLeague, teamId }) => {
                         </TableCell>
                         <TableCell sx={{ textAlign: 'center' }}>
                           <Typography sx={{ 
-                            color: '#ed6c02', 
+                            color: C.text,
                             fontWeight: 600,
                             fontSize: '1rem'
                           }}>
@@ -335,7 +247,7 @@ const WeeklyTeamStats = ({ weeklyData, teamName, selectedLeague, teamId }) => {
                           </Typography>
                         </TableCell>
                         <TableCell>
-                          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                          <Box sx={{ display: 'flex', flexWrap: { xs: 'nowrap', md: 'wrap' }, gap: 0.5 }}>
                             {scorer.weeks.map((week, idx) => (
                               <Chip 
                                 key={idx} 
@@ -344,8 +256,8 @@ const WeeklyTeamStats = ({ weeklyData, teamName, selectedLeague, teamId }) => {
                                 variant="outlined"
                                 sx={{ 
                                   fontSize: '0.75rem',
-                                  color: week.includes('Rush') ? '#2e7d32' : '#ed6c02',
-                                  borderColor: week.includes('Rush') ? '#2e7d32' : '#ed6c02',
+                                  color: C.muted,
+                                  borderColor: C.lineStrong,
                                   fontWeight: 500
                                 }}
                               />

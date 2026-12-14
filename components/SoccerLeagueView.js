@@ -5,14 +5,15 @@ import {
   TableCell, TableHead, TableRow, Typography, Skeleton } from '@mui/material';
 import { getSoccerFixtures, getSoccerLeaders } from '../services/espn';
 import MatchCard from './MatchCard';
+import { C } from '../brand';
+import { darkLogo } from '../utils/logos';
 import { matchGrid } from './MatchBoard';
 
 const glass = {
   borderRadius: 4,
-  background: '#fff',
-  backdropFilter: 'blur(10px)',
-  boxShadow: '0 8px 32px rgba(0,0,0,0.1)',
-  border: '1px solid rgba(255,255,255,0.2)',
+  backgroundColor: C.surface,
+  boxShadow: 'none',
+  border: `1px solid ${C.line}`,
 };
 const dayKey = (iso) => new Date(iso).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 
@@ -20,11 +21,12 @@ const MEDALS = ['🥇', '🥈', '🥉'];
 
 function LeaderList({ title, icon, rows, valueLabel, otherLabel, otherKey, onSelect }) {
   return (
-    <Paper sx={{ borderRadius: 3, overflow: 'auto' }}>
-      <Typography variant="h6" sx={{ fontWeight: 800, color: 'primary.main', px: 2, pt: 2, pb: 1 }}><Ico e={icon} />{title}</Typography>
-      <Table size="small">
+    <Paper elevation={0} sx={{ borderRadius: 3, overflow: 'auto', backgroundColor: 'transparent' }}>
+      <Typography variant="h6" sx={{ fontWeight: 800, px: 2, pt: 1, pb: 1 }}><Ico e={icon} />{title}</Typography>
+      {/* Phones keep the place, the player and the number the list is about. */}
+      <Table size="small" sx={{ "& tr > *:nth-of-type(3), & tr > *:nth-of-type(4)": { display: { xs: "none", sm: "table-cell" } } }}>
         <TableHead>
-          <TableRow sx={{ backgroundColor: 'rgba(25, 118, 210, 0.1)' }}>
+          <TableRow sx={{ backgroundColor: C.raised }}>
             <TableCell sx={{ fontWeight: 700 }}>#</TableCell>
             <TableCell sx={{ fontWeight: 700 }}>Player</TableCell>
             <TableCell align="center" sx={{ fontWeight: 700 }}>Played</TableCell>
@@ -34,11 +36,11 @@ function LeaderList({ title, icon, rows, valueLabel, otherLabel, otherKey, onSel
         </TableHead>
         <TableBody>
           {rows.map((p, i) => (
-            <TableRow key={p.id} hover onClick={() => p.teamId && onSelect(p.teamId)} sx={{ cursor: p.teamId ? 'pointer' : 'default', backgroundColor: i < 3 ? 'rgba(255, 193, 7, 0.1)' : 'inherit' }}>
+            <TableRow key={p.id} hover onClick={() => p.teamId && onSelect(p.teamId)} sx={{ cursor: p.teamId ? 'pointer' : 'default', backgroundColor: i < 3 ? 'rgba(243,201,91,0.06)' : 'inherit' }}>
               <TableCell sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{MEDALS[i] ? <Ico e={MEDALS[i]} size={20} sx={{ mr: 0 }} /> : i + 1}</TableCell>
               <TableCell>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
-                  {p.teamLogo && <Box component="img" src={p.teamLogo} alt="" sx={{ width: 24, height: 24, objectFit: 'contain' }} />}
+                  {p.teamLogo && <Box component="img" {...darkLogo(p.teamLogo)} alt="" sx={{ width: 24, height: 24, objectFit: 'contain' }} />}
                   <Box sx={{ minWidth: 0 }}>
                     <Typography sx={{ fontWeight: 700, lineHeight: 1.2 }}>{p.name}</Typography>
                     <Typography variant="caption" color="text.secondary">{p.teamName}</Typography>
@@ -108,7 +110,7 @@ export default function SoccerLeagueView({ league, leagueName, teams, onSelectTe
       {leaders && (leaders.goals.length > 0 || leaders.assists.length > 0) && (
         <Card sx={{ ...glass, mb: 4, mt: 1 }}>
           <CardContent sx={{ p: { xs: 2, md: 4 } }}>
-            <Typography variant="h4" sx={{ fontWeight: 800, textAlign: 'center', color: 'primary.main', mb: 3 }}><Ico e="⭐" />{leagueName} Leaders</Typography>
+            <Typography variant="h5" component="h2" sx={{ fontWeight: 800, letterSpacing: '-0.02em', mb: 2 }}>{leagueName} leaders</Typography>
             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 3 }}>
               {leaders.goals.length > 0 && <LeaderList title="Top Scorers" icon="⚽" rows={leaders.goals} valueLabel="Goals" otherLabel="Assists" otherKey="assists" onSelect={onSelectTeam} />}
               {leaders.assists.length > 0 && <LeaderList title="Top Assists" icon="🤝" rows={leaders.assists} valueLabel="Assists" otherLabel="Goals" otherKey="goals" onSelect={onSelectTeam} />}
@@ -120,11 +122,11 @@ export default function SoccerLeagueView({ league, leagueName, teams, onSelectTe
       {table.length > 0 && (
         <Card sx={{ ...glass, mb: 4, mt: 1 }}>
           <CardContent sx={{ p: { xs: 2, md: 4 } }}>
-            <Typography variant="h4" sx={{ fontWeight: 800, textAlign: 'center', color: 'primary.main', mb: 3 }}><Ico e="🏆" />{leagueName} Table</Typography>
-            <Paper sx={{ borderRadius: 3, overflow: 'auto' }}>
-              <Table size="small" sx={{ '& .MuiTableCell-root': { px: { xs: 0.75, md: 2 } } }}>
+            <Typography variant="h5" component="h2" sx={{ fontWeight: 800, letterSpacing: '-0.02em', mb: 2 }}>{leagueName} table</Typography>
+            <Paper elevation={0} sx={{ borderRadius: 3, overflow: 'auto', backgroundColor: 'transparent' }}>
+              <Table size="small" sx={{ '& .MuiTableCell-root': { px: { xs: 0.75, md: 2 } }, '& tr > *:nth-of-type(n+4):nth-of-type(-n+8)': { display: { xs: 'none', sm: 'table-cell' } } }}>
                 <TableHead>
-                  <TableRow sx={{ backgroundColor: 'rgba(25, 118, 210, 0.1)' }}>
+                  <TableRow sx={{ backgroundColor: C.raised }}>
                     <TableCell sx={cell}>#</TableCell>
                     <TableCell sx={cell}>Team</TableCell>
                     {['P', 'W', 'D', 'L', 'GF', 'GA', 'GD', 'Pts'].map((h) => <TableCell key={h} align="center" sx={cell}>{h}</TableCell>)}
@@ -136,8 +138,8 @@ export default function SoccerLeagueView({ league, leagueName, teams, onSelectTe
                       <TableCell sx={{ ...cell, borderLeft: `5px solid ${t.table.noteColor || 'transparent'}` }}>{t.table.position}</TableCell>
                       <TableCell>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                          {t.logo && <Box component="img" src={t.logo} alt="" sx={{ width: 26, height: 26, objectFit: 'contain' }} />}
-                          <Typography sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{t.name}</Typography>
+                          {t.logo && <Box component="img" {...darkLogo(t.logo)} alt="" sx={{ width: 26, height: 26, objectFit: 'contain' }} />}
+                          <Typography sx={{ fontWeight: 700, lineHeight: 1.25, whiteSpace: { xs: 'normal', sm: 'nowrap' } }}>{t.name}</Typography>
                         </Box>
                       </TableCell>
                       {[t.table.played, t.table.wins, t.table.draws, t.table.losses, t.table.goalsFor, t.table.goalsAgainst, t.table.goalDiff].map((v, i) => <TableCell key={i} align="center">{v ?? '-'}</TableCell>)}
@@ -150,7 +152,7 @@ export default function SoccerLeagueView({ league, leagueName, teams, onSelectTe
             <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mt: 2 }}>
               {[...new Map(table.filter((t) => t.table.note).map((t) => [t.table.note, t.table.noteColor])).entries()].map(([note, color]) => (
                 <Box key={note} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                  <Box sx={{ width: 12, height: 12, borderRadius: '2px', backgroundColor: color || '#bdbdbd' }} />
+                  <Box sx={{ width: 12, height: 12, borderRadius: '2px', backgroundColor: color || C.muted }} />
                   <Typography variant="caption" color="text.secondary">{note}</Typography>
                 </Box>
               ))}
