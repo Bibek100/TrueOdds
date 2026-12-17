@@ -1,6 +1,7 @@
 import React from 'react';
 import { Accordion, AccordionSummary, AccordionDetails } from '@mui/material';
 import { C } from '../brand';
+import { PlayerName } from './PlayerProfile';
 import { ExpandMore } from '@mui/icons-material';
 import {
   Card, CardContent, Typography, Box, Table, TableBody,
@@ -18,6 +19,7 @@ const PlayerWeeklyProgression = ({ weeklyData, teamName }) => {
         if (!players['Passing ' + p.name]) {
           players['Passing ' + p.name] = {
             name: p.name,
+            id: p.id,
             type: 'Passing',
             yards: {},
             tds: {}
@@ -32,6 +34,7 @@ const PlayerWeeklyProgression = ({ weeklyData, teamName }) => {
         if (!players['Rushing ' + p.name]) {
           players['Rushing ' + p.name] = {
             name: p.name,
+            id: p.id,
             type: 'Rushing',
             yards: {},
             tds: {}
@@ -46,6 +49,7 @@ const PlayerWeeklyProgression = ({ weeklyData, teamName }) => {
         if (!players['Receiving ' + p.name]) {
           players['Receiving ' + p.name] = {
             name: p.name,
+            id: p.id,
             type: 'Receiving',
             yards: {},
             tds: {}
@@ -115,7 +119,7 @@ const PlayerWeeklyProgression = ({ weeklyData, teamName }) => {
                 return (
                   <TableRow key={`${player.type} ${player.name}`} sx={{ '& .MuiTableCell-root': { verticalAlign: 'top', fontVariantNumeric: 'tabular-nums' } }}>
                     <TableCell sx={{ position: 'sticky', left: 0, zIndex: 1, backgroundColor: C.surface, fontWeight: 700 }}>
-                      {player.name}
+                      <PlayerName id={player.id} name={player.name} sport="nfl" />
                       <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>{player.type}</Typography>
                     </TableCell>
                     {allWeeks.map(week => <TableCell key={week} align="right">{cell(player.yards[week], player.tds[week])}</TableCell>)}

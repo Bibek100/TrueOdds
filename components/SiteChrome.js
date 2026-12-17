@@ -32,7 +32,7 @@ export function NavBar({ league, page, onSearchPick }) {
     const on = strip.current?.querySelector('[aria-current]');
     if (on) strip.current.scrollLeft = on.offsetLeft - strip.current.offsetLeft - 16;
   }, [league]);
-  const pages = [['Home', '#/', !league && !page], ['Track record', '#/accuracy', page === 'accuracy'], ['How it works', '#/how-it-works', page === 'how-it-works']];
+  const pages = [['Home', '#/', !league && !page], ['Slip builder', '#/parlays', page === 'parlays'], ['Track record', '#/accuracy', page === 'accuracy'], ['How it works', '#/how-it-works', page === 'how-it-works']];
   const onRecords = RACE_PAGES.includes(page);
   const link = ([label, href, on]) => <Box key={label} component="a" href={href} aria-current={on ? 'page' : undefined} sx={barLink(on)}>{label}</Box>;
   return (

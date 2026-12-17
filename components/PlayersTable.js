@@ -1,6 +1,7 @@
 import React from "react";
 import { Table, TableHead, TableBody, TableRow, TableCell, Typography } from "@mui/material";
 import { C } from "../brand";
+import { PlayerName } from "./PlayerProfile";
 
 const PlayersTable = ({ data, statType }) => (
   <Table size="small" sx={{
@@ -27,7 +28,7 @@ const PlayersTable = ({ data, statType }) => (
           <TableRow key={player.name + statType + idx}>
             <TableCell>
               <Typography sx={{ fontSize: '0.92rem', fontWeight: player.td > 0 ? 700 : 400 }}>
-                {player.name}
+                <PlayerName id={player.id} name={player.name} sport="nfl" />
               </Typography>
             </TableCell>
             <TableCell>{player.yards}</TableCell>

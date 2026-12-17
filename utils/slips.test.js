@@ -1,0 +1,101 @@
+import { smoothed, playerLegs, gameLegs, buildSlips, decimalFrom } from './slips';
+
+const profile = (values, scored = []) => ({
+  id: '1', name: 'Test Back', positionAbbr: 'RB', sport: 'nfl', canScore: true, team: null,
+  main: { name: 'rushingYards', label: 'Rush yds' },
+  games: values.map((v, i) => ({ id: String(i), main: v, scored: scored[i] || 0, stats: { rushingYards: String(v), receptions: String(3 + (i % 3)) } })),
+});
+
+test('short runs are pulled toward even', () => {
+  expect(smoothed(8, 8)).toBe(0.9);
+  expect(smoothed(7, 8)).toBeCloseTo(0.8);
+  expect(smoothed(0, 8)).toBeCloseTo(0.1);
+});
+
+test('player legs pick lines the player has cleared most weeks', () => {
+  const legs = playerLegs(profile([80, 72, 65, 90, 55, 70, 61, 40], [1, 0, 1, 1, 0, 1, 0, 1]), { id: 'g' });
+  const steady = legs[0];
+  expect(steady.market).toBe('55+ rushing yds');
+  expect(steady.hits).toBe(7);
+  expect(steady.pattern).toHaveLength(8);
+  expect(legs.some((l) => l.market === 'Anytime touchdown')).toBe(true);
+  expect(legs.some((l) => l.stat === 'receptions')).toBe(true);
+  expect(playerLegs(profile([80, 70]), { id: 'g' })).toEqual([]);
+});
+
+test('game legs take the favourite with the margin removed', () => {
+  const [leg] = gameLegs({ id: 'g', home: { name: 'Home' }, away: { name: 'Away' }, odds: { moneyline: { home: -200, away: 170 } } });
+  expect(leg.who).toBe('Home');
+  expect(leg.mult).toBeCloseTo(decimalFrom(-200));
+  expect(leg.p).toBeGreaterThan(0.6);
+  expect(leg.p).toBeLessThan(0.667);
+});
+
+test('slips reach the target with as few legs as they can', () => {
+  const legs = Array.from({ length: 10 }, (_, i) => ({ id: `l${i}`, playerId: `p${i}`, gameId: `g${i % 5}`, p: 0.8 - i * 0.03, mult: 1 / (0.8 - i * 0.03) }));
+  const [best] = buildSlips(legs, 2);
+  expect(best.mult).toBeGreaterThanOrEqual(2);
+  expect(best.mult).toBeLessThanOrEqual(2.5);
+  const three = buildSlips(legs, 3);
+  expect(three.length).toBeGreaterThan(0);
+  three.forEach((s) => expect(s.mult).toBeGreaterThanOrEqual(3));
+  expect(new Set(three.map((s) => s.legs.length)).size).toBe(1);
+  const one = buildSlips([{ ...legs[0] }, { ...legs[1], playerId: 'p0' }], 1.2);
+  expect(one).toEqual([]);
+});
+
+test('model legs use the model chance and keep the recent pattern', () => {
+  const legs = require('./slips').modelLegs({
+    id: '9', name: 'Model Receiver', pos: 'WR', game: 'g1',
+    markets: { rec_yds: { lines: [40, 45, 50, 55, 60], p: [0.82, 0.74, 0.66, 0.57, 0.49] }, td: 0.31 },
+    last8: { rec_yds: [30, 70, 55, 62, 41, 80, 48, 66], td: [0, 1, 0, 0, 1, 0, 0, 1] },
+  });
+  const steady = legs.find((l) => l.market === '45+ receiving yds');
+  expect(steady.p).toBeCloseTo(0.74);
+  expect(steady.hits).toBe(6);
+  expect(legs.some((l) => l.market === '55+ receiving yds')).toBe(true);
+  expect(legs.find((l) => l.td).hits).toBe(3);
+});
+
+test('linked legs raise the slip chance and a player may add his own touchdown', () => {
+  const { buildSlips, slipChance } = require('./slips');
+  const yards = { id: 'a', playerId: 'p1', gameId: 'g', team: 't', position: 'RB', stat: 'rush_yds', p: 0.6, mult: 1 / 0.6 };
+  const td = { id: 'b', playerId: 'p1', gameId: 'g', team: 't', position: 'RB', td: true, p: 0.4, mult: 2.5 };
+  const lift = { 'same player: yards + TD': 1.34 };
+  expect(slipChance([yards, td], lift)).toBeCloseTo(0.3216);
+  expect(slipChance([yards, td], {})).toBeCloseTo(0.24);
+  const [best] = buildSlips([yards, td], 4, { lift, perGame: 8 });
+  expect(best.legs.map((l) => l.id)).toEqual(['a', 'b']);
+  const twoYards = { ...yards, id: 'c', stat: 'rec_yds' };
+  expect(buildSlips([yards, twoYards], 2.5, { perGame: 8 })).toEqual([]);
+});
+
+test('a set leg count gives slips of exactly that size, and long shots need a reason', () => {
+  const { buildSlips, longShots, marketOf } = require('./slips');
+  const mk = (i, stat, p) => ({ id: `l${i}`, playerId: `p${i}`, gameId: `g${i}`, stat, p, mult: 1 / p });
+  const legs = [mk(1, 'rec', 0.9), mk(2, 'rec_yds', 0.88), mk(3, 'rush_yds', 0.86), mk(4, 'rec', 0.84), mk(5, 'rec', 0.8)];
+  expect(marketOf(legs[0])).toBe('rec');
+  expect(marketOf({ td: true })).toBe('td');
+  const [s] = buildSlips(legs, 1.5, { minLegs: 4, maxLegs: 4, overshoot: Infinity });
+  expect(s.legs).toHaveLength(4);
+  const player = (id, team, td, extra = {}) => ({ id, team, name: id, pos: 'WR', opp: 'X', game: 'g', markets: { td }, recent: { td: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1] }, matchup: { td: 1, freed: 0, teamPoints: 20, ...extra } });
+  const shots = longShots([
+    player('star', 't', 0.5), player('two', 't', 0.4),
+    player('backup', 't', 0.18, { td: 1.3 }), player('quiet', 't', 0.12, { td: 1, teamPoints: 18 }),
+  ]);
+  expect(shots.map((l) => l.playerId)).toEqual(['backup']);
+  expect(shots[0].why[0]).toMatch(/allows 30% more TDs/);
+});
+
+test('slips stay close to the chosen payout, or say they cannot', () => {
+  const { slipsFor } = require('../components/Slips');
+  const td = (i, p) => ({ id: `t${i}`, playerId: `p${i}`, gameId: `g${i}`, td: true, p, mult: 1 / p });
+  const legs = [td(1, 0.5), td(2, 0.48), td(3, 0.47), td(4, 0.45)];
+  const auto = slipsFor(legs, { target: 3, legs: 'auto', markets: ['td'] });
+  expect(auto.nearest).toBe(false);
+  auto.slips.forEach((s) => expect(s.mult).toBeLessThanOrEqual(3 * 1.25));
+  const three = slipsFor(legs, { target: 3, legs: 3, markets: ['td'] });
+  expect(three.nearest).toBe(true);
+  expect(three.slips[0].legs).toHaveLength(3);
+  expect(three.slips[0].mult).toBeCloseTo(1 / (0.5 * 0.48 * 0.47), 5);
+});

@@ -4,6 +4,7 @@ import { C } from '../brand';
 import { getNflLeaders } from '../services/espn';
 import { darkLogo } from '../utils/logos';
 import Segmented from './Segmented';
+import { usePlayer } from './PlayerProfile';
 
 const fmt = (v) => (v % 1 ? v.toFixed(1) : v.toLocaleString('en-US'));
 const num = { fontVariantNumeric: 'tabular-nums' };
@@ -19,12 +20,13 @@ function Team({ team, abbr }) {
 
 function LeaderCard({ list, count, byId, onPick }) {
   const [first, ...rest] = list.rows.slice(0, count);
-  const open = (row) => { const team = byId.get(row.teamId); if (team) onPick(team); };
+  const openPlayer = usePlayer();
+  const open = (row) => openPlayer({ id: row.id, name: row.name, sport: 'nfl' });
   const rowButton = { display: 'flex', alignItems: 'center', width: '100%', border: 0, background: 'none', color: C.text, font: 'inherit', textAlign: 'left', cursor: 'pointer', '&:hover, &:focus-visible': { backgroundColor: 'rgba(74,155,220,0.14)', outline: 'none' } };
   return (
     <Box sx={{ borderRadius: 3, backgroundColor: C.surface, border: `1px solid ${C.line}`, overflow: 'hidden', minWidth: 0 }}>
       <Typography component="h3" sx={{ color: C.muted, fontWeight: 700, fontSize: '0.88rem', px: 2, pt: 1.5 }}>{list.label}</Typography>
-      <Box component="button" type="button" onClick={() => open(first)} aria-label={`${first.name}, ${fmt(first.value)} ${list.label.toLowerCase()}. Open team page`} sx={{ ...rowButton, gap: 1.5, px: 2, pt: 1, pb: 1.5 }}>
+      <Box component="button" type="button" onClick={() => open(first)} aria-label={`${first.name}, ${fmt(first.value)} ${list.label.toLowerCase()}. Open player profile`} sx={{ ...rowButton, gap: 1.5, px: 2, pt: 1, pb: 1.5 }}>
         <Box sx={{ width: 68, height: 68, flexShrink: 0, borderRadius: '50%', overflow: 'hidden', backgroundColor: C.raised, border: `1px solid ${C.lineStrong}` }}>
           {first.photo && <Box component="img" src={first.photo} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} sx={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top' }} />}
         </Box>

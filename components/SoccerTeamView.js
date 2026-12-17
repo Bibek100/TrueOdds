@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import Comparison from './Comparison';
 import MatchTeam from './MatchTeam';
 import ResultStrip, { ResultHeading } from './ResultStrip';
+import { PlayerName } from './PlayerProfile';
 import { darkLogo } from '../utils/logos';
 import { C } from '../brand';
 import Ico from './Ico';
@@ -151,16 +152,18 @@ function NextMatch({ match, teamId }) {
 
 function topScorers(matches) {
   const map = new Map();
-  const get = (name) => {
-    if (!map.has(name)) map.set(name, { name, goals: 0, assists: 0, breakdown: [] });
-    return map.get(name);
+  const get = (name, id) => {
+    if (!map.has(name)) map.set(name, { name, id: null, goals: 0, assists: 0, breakdown: [] });
+    const p = map.get(name);
+    if (id && !p.id) p.id = id;
+    return p;
   };
   matches.forEach((m) => {
     const per = new Map();
     m.goals.filter((g) => g.forTeam && !g.ownGoal).forEach((g) => {
-      get(g.player).goals += 1;
+      get(g.player, g.playerId).goals += 1;
       per.set(g.player, (per.get(g.player) || 0) + 1);
-      if (g.assist) get(g.assist).assists += 1;
+      if (g.assist) get(g.assist, g.assistId).assists += 1;
     });
     per.forEach((n, name) => get(name).breakdown.push(`M${m.number} ${m.home ? 'vs' : '@'} ${m.opponent}: ${n} ${n === 1 ? 'Goal' : 'Goals'}`));
   });
@@ -235,8 +238,8 @@ export default function SoccerTeamView({ league, leagueName, team }) {
                 <Box key={`${g.player}-${g.minute}-${i}`} sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, py: 1, borderTop: i ? `1px solid ${C.line}` : 0 }}>
                   <Typography sx={{ width: 44, flexShrink: 0, fontWeight: 700, fontSize: '0.9rem', color: g.forTeam ? C.good : C.muted, fontVariantNumeric: 'tabular-nums' }}>{g.minute}</Typography>
                   <Box sx={{ minWidth: 0 }}>
-                    <Typography sx={{ fontWeight: g.forTeam ? 700 : 500, fontSize: '0.95rem', color: g.forTeam ? C.text : C.muted }}>{g.player}{g.penalty ? ' (pen)' : ''}{g.ownGoal ? ' (og)' : ''}{!g.forTeam ? ` · ${m.opponent}` : ''}</Typography>
-                    {g.assist && <Typography sx={{ color: C.muted, fontSize: '0.82rem' }}>Assist: {g.assist}</Typography>}
+                    <Typography sx={{ fontWeight: g.forTeam ? 700 : 500, fontSize: '0.95rem', color: g.forTeam ? C.text : C.muted }}><PlayerName id={g.playerId} name={g.player} sport="soccer" league={league} />{g.penalty ? ' (pen)' : ''}{g.ownGoal ? ' (og)' : ''}{!g.forTeam ? ` · ${m.opponent}` : ''}</Typography>
+                    {g.assist && <Typography sx={{ color: C.muted, fontSize: '0.82rem' }}>Assist: <PlayerName id={g.assistId} name={g.assist} sport="soccer" league={league} /></Typography>}
                   </Box>
                 </Box>
               ))}
@@ -270,7 +273,7 @@ export default function SoccerTeamView({ league, leagueName, team }) {
                   {scorers.map((p, i) => (
                     <TableRow key={p.name} sx={{ backgroundColor: i < 3 ? 'rgba(243,201,91,0.06)' : 'inherit' }}>
                       <TableCell sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{MEDALS[i] && <Ico e={MEDALS[i]} size={22} />}#{i + 1}</TableCell>
-                      <TableCell sx={{ fontWeight: i < 3 ? 700 : 400 }}>{p.name}</TableCell>
+                      <TableCell sx={{ fontWeight: i < 3 ? 700 : 400 }}><PlayerName id={p.id} name={p.name} sport="soccer" league={league} /></TableCell>
                       <TableCell><Chip label={p.goals} size="small" color={i < 3 ? 'primary' : 'default'} sx={{ fontWeight: 700, minWidth: 48 }} /></TableCell>
                       <TableCell sx={{ fontWeight: 700 }}>{p.assists}</TableCell>
                       <TableCell>

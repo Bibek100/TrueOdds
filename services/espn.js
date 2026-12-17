@@ -484,7 +484,9 @@ async function getMatchExtras(slug, eventId, teamId) {
     .map((d) => ({
       forTeam: String(d.team?.id) === teamId,
       player: d.participants?.[0]?.athlete?.displayName || 'Unknown',
+      playerId: d.participants?.[0]?.athlete?.id ? String(d.participants[0].athlete.id) : null,
       assist: d.participants?.[1]?.athlete?.displayName || null,
+      assistId: d.participants?.[1]?.athlete?.id ? String(d.participants[1].athlete.id) : null,
       minute: d.clock?.displayValue || '',
       penalty: d.penaltyKick === true,
       ownGoal: d.ownGoal === true,

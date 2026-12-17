@@ -9,6 +9,7 @@ import { UclPlayoffRound } from './PlayoffRound';
 import { C } from '../brand';
 import { darkLogo } from '../utils/logos';
 import { matchGrid } from './MatchBoard';
+import { usePlayer } from './PlayerProfile';
 
 const glass = {
   borderRadius: 4,
@@ -20,7 +21,8 @@ const dayKey = (iso) => new Date(iso).toLocaleDateString(undefined, { weekday: '
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 
-function LeaderList({ title, icon, rows, valueLabel, otherLabel, otherKey, onSelect }) {
+function LeaderList({ title, icon, rows, valueLabel, otherLabel, otherKey, onSelect, league }) {
+  const openPlayer = usePlayer();
   return (
     <Paper elevation={0} sx={{ borderRadius: 3, overflow: 'auto', backgroundColor: 'transparent' }}>
       <Typography variant="h6" sx={{ fontWeight: 800, px: 2, pt: 1, pb: 1 }}><Ico e={icon} />{title}</Typography>
@@ -37,14 +39,14 @@ function LeaderList({ title, icon, rows, valueLabel, otherLabel, otherKey, onSel
         </TableHead>
         <TableBody>
           {rows.map((p, i) => (
-            <TableRow key={p.id} hover onClick={() => p.teamId && onSelect(p.teamId)} sx={{ cursor: p.teamId ? 'pointer' : 'default', backgroundColor: i < 3 ? 'rgba(243,201,91,0.06)' : 'inherit' }}>
+            <TableRow key={p.id} hover tabIndex={0} aria-label={`${p.name}: open player profile`} onClick={() => openPlayer({ id: p.id, name: p.name, sport: 'soccer', league })} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPlayer({ id: p.id, name: p.name, sport: 'soccer', league }); } }} sx={{ cursor: 'pointer', '&:focus-visible': { outline: `2px solid ${C.skyLight}`, outlineOffset: -2 }, backgroundColor: i < 3 ? 'rgba(243,201,91,0.06)' : 'inherit' }}>
               <TableCell sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{MEDALS[i] ? <Ico e={MEDALS[i]} size={20} sx={{ mr: 0 }} /> : i + 1}</TableCell>
               <TableCell>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
                   {p.teamLogo && <Box component="img" {...darkLogo(p.teamLogo)} alt="" sx={{ width: 24, height: 24, objectFit: 'contain' }} />}
                   <Box sx={{ minWidth: 0 }}>
                     <Typography sx={{ fontWeight: 700, lineHeight: 1.2 }}>{p.name}</Typography>
-                    <Typography variant="caption" color="text.secondary">{p.teamName}</Typography>
+                    <Typography variant="caption" color="text.secondary">{p.teamId ? <Box component="button" type="button" onClick={(e) => { e.stopPropagation(); onSelect(p.teamId); }} sx={{ p: 0, border: 0, background: 'none', color: 'inherit', font: 'inherit', cursor: 'pointer', '&:hover': { color: C.skyLight, textDecoration: 'underline' } }}>{p.teamName}</Box> : p.teamName}</Typography>
                   </Box>
                 </Box>
               </TableCell>
@@ -115,8 +117,8 @@ export default function SoccerLeagueView({ league, leagueName, teams, onSelectTe
           <CardContent sx={{ p: { xs: 2, md: 4 } }}>
             <Typography variant="h5" component="h2" sx={{ fontWeight: 800, letterSpacing: '-0.02em', mb: 2 }}>{leagueName} leaders</Typography>
             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 3 }}>
-              {leaders.goals.length > 0 && <LeaderList title="Top Scorers" icon="⚽" rows={leaders.goals} valueLabel="Goals" otherLabel="Assists" otherKey="assists" onSelect={onSelectTeam} />}
-              {leaders.assists.length > 0 && <LeaderList title="Top Assists" icon="🤝" rows={leaders.assists} valueLabel="Assists" otherLabel="Goals" otherKey="goals" onSelect={onSelectTeam} />}
+              {leaders.goals.length > 0 && <LeaderList title="Top Scorers" icon="⚽" rows={leaders.goals} valueLabel="Goals" otherLabel="Assists" otherKey="assists" onSelect={onSelectTeam} league={league} />}
+              {leaders.assists.length > 0 && <LeaderList title="Top Assists" icon="🤝" rows={leaders.assists} valueLabel="Assists" otherLabel="Goals" otherKey="goals" onSelect={onSelectTeam} league={league} />}
             </Box>
           </CardContent>
         </Card>

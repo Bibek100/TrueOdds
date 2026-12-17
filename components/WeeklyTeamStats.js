@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Ico from './Ico';
 import { C } from '../brand';
 import {
@@ -6,10 +6,13 @@ import {
   TableRow, TableCell, Chip, Paper, Fade
 } from "@mui/material";
 import { createTheme } from '@mui/material/styles';
-import PlayersTable from "./PlayersTable";
-import ResultStrip, { ResultHeading } from "./ResultStrip";
+import ResultStrip from "./ResultStrip";
+import GameCarousel from "./GameCarousel";
+import { PlayerName } from "./PlayerProfile";
+import { getNflRosterIds } from "../services/players";
 import { darkLogo } from "../utils/logos";
 import UpcomingGameMatchup from "./UpcomingGameMatchup";
+import GameParlay from "./GameParlay";
 import PlayerWeeklyProgression from "./PlayerWeeklyProgression";
 
 // Match the parent theme
@@ -17,7 +20,21 @@ const theme = createTheme({
   shape: { borderRadius: 4 },
 });
 
-const WeeklyTeamStats = ({ weeklyData, teamName, selectedLeague, teamId }) => {
+const WeeklyTeamStats = ({ weeklyData: rawWeeks, teamName, selectedLeague, teamId }) => {
+  // Give every player row an id so the name can open their profile. Prepared
+  // data may carry names only; the team's roster fills those in.
+  const [roster, setRoster] = useState(null);
+  useEffect(() => {
+    let off = false;
+    setRoster(null);
+    if (selectedLeague === 'nfl' && teamId) getNflRosterIds(teamId).then((m) => !off && setRoster(m)).catch(() => {});
+    return () => { off = true; };
+  }, [selectedLeague, teamId]);
+  const weeklyData = useMemo(() => {
+    if (!roster) return rawWeeks;
+    const fill = (rows) => (rows || []).map((p) => (p.id ? p : { ...p, id: roster.get(p.name) || null }));
+    return rawWeeks.map((w) => ({ ...w, passing: fill(w.passing), rushing: fill(w.rushing), receiving: fill(w.receiving) }));
+  }, [rawWeeks, roster]);
   // Get team ranking and record from first week's data (same for all weeks)
   const teamRanking = weeklyData.length > 0 ? weeklyData[0].teamRanking : null;
   const teamRecord = weeklyData.length > 0 ? weeklyData[0].teamRecord : null;
@@ -40,7 +57,7 @@ const WeeklyTeamStats = ({ weeklyData, teamName, selectedLeague, teamId }) => {
         if (player.td > 0) {
           if (!scorers[player.name]) {
             scorers[player.name] = { 
-              name: player.name, totalTDs: 0, weeks: [], rushingTDs: 0, receivingTDs: 0
+              id: player.id, name: player.name, totalTDs: 0, weeks: [], rushingTDs: 0, receivingTDs: 0
             };
           }
           const tdCount = parseInt(player.td);
@@ -55,7 +72,7 @@ const WeeklyTeamStats = ({ weeklyData, teamName, selectedLeague, teamId }) => {
         if (player.td > 0) {
           if (!scorers[player.name]) {
             scorers[player.name] = { 
-              name: player.name, totalTDs: 0, weeks: [], rushingTDs: 0, receivingTDs: 0
+              id: player.id, name: player.name, totalTDs: 0, weeks: [], rushingTDs: 0, receivingTDs: 0
             };
           }
           const tdCount = parseInt(player.td);
@@ -87,6 +104,7 @@ const WeeklyTeamStats = ({ weeklyData, teamName, selectedLeague, teamId }) => {
             teamId={teamId}
             selectedLeague={selectedLeague}
           />
+          <GameParlay gameId={upcomingGame.gameData.id} title={upcomingGame.gameData.shortName || upcomingGame.gameData.name} />
         </Box>
       )}
 
@@ -141,26 +159,13 @@ const WeeklyTeamStats = ({ weeklyData, teamName, selectedLeague, teamId }) => {
           note: week.opponent === 'BYE' ? 'No game' : formatDate(week.date)
         }))}
       />
-      {shown && (
-        <Card sx={{ mb: 4, borderRadius: 3, backgroundColor: C.surface, boxShadow: 'none', border: `1px solid ${C.line}` }}>
-          <ResultHeading
-            title={`Week ${shown.week}`}
-            date={formatDate(shown.date)}
-            opponent={shown.opponentName || shown.opponent}
-            result={shown.result}
-            score={`${shown.teamScore}–${shown.opponentScore}`}
-            logo={selectedLeague === 'nfl' && <Box component="img" key={shown.opponent} {...darkLogo(`https://a.espncdn.com/i/teamlogos/nfl/500/${String(shown.opponent).toLowerCase()}.png`)} alt="" sx={{ width: 44, height: 44, objectFit: 'contain' }} />}
-          />
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' }, gap: { xs: 3, md: 5 }, px: { xs: 2, md: 3 }, py: 2.5 }}>
-            {[['Passing', '🎯', shown.passing], ['Rushing', '🏃', shown.rushing], ['Receiving', '🙌', shown.receiving]].map(([name, icon, rows]) => (
-              <Box key={name} sx={{ minWidth: 0 }}>
-                <Typography component="h4" sx={{ fontWeight: 700, color: C.skyLight, mb: 0.5 }}><Ico e={icon} />{name}</Typography>
-                <PlayersTable data={rows} statType={name.toLowerCase()} />
-              </Box>
-            ))}
-          </Box>
-        </Card>
-      )}
+      <GameCarousel
+        games={played}
+        selected={shown?.week}
+        onSelect={setPicked}
+        formatDate={formatDate}
+        logo={(g) => selectedLeague === 'nfl' && <Box component="img" {...darkLogo(`https://a.espncdn.com/i/teamlogos/nfl/500/${String(g.opponent).toLowerCase()}.png`)} alt="" loading="lazy" sx={{ width: 32, height: 32, objectFit: 'contain', flexShrink: 0 }} />}
+      />
 
       {/* Player Weekly Progression */}
       <PlayerWeeklyProgression weeklyData={weeklyData} teamName={teamName} />
@@ -218,7 +223,7 @@ const WeeklyTeamStats = ({ weeklyData, teamName, selectedLeague, teamId }) => {
                         </TableCell>
                         <TableCell>
                           <Typography sx={{ fontWeight: index < 3 ? 700 : 500, fontSize: '1rem' }}>
-                            {scorer.name}
+                            <PlayerName id={scorer.id} name={scorer.name} sport="nfl" />
                           </Typography>
                         </TableCell>
                         <TableCell sx={{ textAlign: 'center' }}>
