@@ -4,7 +4,7 @@ import { C } from '../brand';
 import { getNflLeaders, getUpcoming } from '../services/espn';
 import { getPlayerProfile } from '../services/players';
 import { playerLegs, FORM_GAMES } from '../utils/slips';
-import { Leg, loadModel, LongShots, ModelNote, NearestNote, priceOf, SlipCard, SlipControls, slipsFor, useAppOdds, useSlipSettings, withAppOdds } from './Slips';
+import { Leg, loadModel, LongShots, ModelNote, SlipCard, SlipControls, slipsFor, useSlipSettings } from './Slips';
 
 // Without a model file: this season's yardage leaders whose team plays this
 // week, priced from their hit rate over recent games.
@@ -44,7 +44,7 @@ async function loadLegs(onProgress) {
 export default function ParlayPage() {
   const [state, setState] = useState({ loading: true, progress: 0 });
   const settings = useSlipSettings();
-  const { target, legs: legCount } = settings;
+  const { legs: legCount } = settings;
 
   const [now, setNow] = useState(() => Date.now());
 
@@ -71,16 +71,8 @@ export default function ParlayPage() {
     return { ...loaded, legs, longShots: (loaded.longShots || []).filter(live), games: [...new Set(legs.map((l) => l.gameId))] };
   }, [loaded, now]);
   const { markets } = settings;
-  const price = priceOf(settings, data);
-  const appOdds = useAppOdds();
-  // Legs at the chosen book's real prices, or the model's fair prices.
-  const pool = useMemo(() => {
-    if (!data) return [];
-    const legs = price === 'fair' || !data.priced ? data.legs : data.priced(price).filter((l) => new Date(l.date).getTime() > now);
-    return withAppOdds(legs, appOdds);
-  }, [data, price, now, appOdds]);
-  const shots = useMemo(() => withAppOdds(data?.longShots || [], appOdds), [data, appOdds]);
-  const result = useMemo(() => (data ? slipsFor(pool, { target, legs: legCount, markets }, { lift: data.lift }) : { slips: [] }), [data, pool, target, legCount, markets]);
+  const shots = data?.longShots || [];
+  const result = useMemo(() => (data ? slipsFor(data.legs, { legs: legCount, markets }, { lift: data.lift }) : { slips: [] }), [data, legCount, markets]);
   const { slips } = result;
   const strongest = useMemo(() => [...(data?.legs || [])].sort((a, b) => b.p - a.p).slice(0, 12), [data]);
 
@@ -88,11 +80,11 @@ export default function ParlayPage() {
     <Container maxWidth="lg" sx={{ py: { xs: 4, md: 6 }, color: C.text }}>
       <Typography variant="h3" component="h1" sx={{ fontWeight: 800, color: C.text, mb: 1, fontSize: { xs: '2rem', md: '2.8rem' }, letterSpacing: '-0.03em' }}>Slip builder</Typography>
       <Typography sx={{ color: C.muted, maxWidth: 760, mb: 3 }}>
-        Pick a payout, how many legs and which markets, alone or combined, and get the likeliest NFL player-prop parlays for this week.
+        Pick how many legs and which markets, alone or combined, and get this week's NFL player-prop parlays most likely to hit.
       </Typography>
       {data?.source === 'model' && <ModelNote tested={data.tested} />}
 
-      <Box sx={{ mb: 3 }}><SlipControls settings={settings} books={data?.books || []} /></Box>
+      <Box sx={{ mb: 3 }}><SlipControls settings={settings} /></Box>
 
       {state.loading && (
         <Box sx={{ maxWidth: 480 }}>
@@ -110,9 +102,8 @@ export default function ParlayPage() {
 
       {data && data.games.length > 0 && (
         <>
-          <NearestNote result={result} settings={settings} />
           {slips.length === 0
-            ? <Alert severity="info" sx={{ borderRadius: 2 }}>No {legCount === 'auto' ? '' : `${legCount}-leg `}slip with these markets reaches {target}× without stretching. Try another payout, leg count or more markets.</Alert>
+            ? <Alert severity="info" sx={{ borderRadius: 2 }}>No {legCount}-leg slip with these markets. Try fewer legs or more markets.</Alert>
             : (
               <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: `repeat(${Math.min(slips.length, 3)}, minmax(0, 1fr))` }, gap: 2 }}>
                 {slips.map((s, i) => <SlipCard key={s.legs.map((l) => l.id).join()} slip={s} index={i} />)}
@@ -123,11 +114,10 @@ export default function ParlayPage() {
             <Typography sx={{ fontWeight: 700, fontSize: '0.9rem', mb: 0.5 }}>How to read this</Typography>
             <Typography component="ul" sx={{ color: C.muted, fontSize: '0.86rem', m: 0, pl: 2.5, '& li': { mb: 0.4 } }}>
               {data.source === 'model'
-                ? <li><b>Prices are the sportsbook's; every prediction is ours.</b> "Ours" is the TrueOdds model's chance, from each player's last {FORM_GAMES} games and usage, the opposing defence against his position, both teams' recent scoring, home or away, and injuries. The green and grey marks show his last {FORM_GAMES} games against the same line.</li>
+                ? <li><b>Every chance is our model's.</b> It comes from each player's last {FORM_GAMES} games and usage, the opposing defence against his position, both teams' recent scoring, home or away, and injuries. The green and grey marks show his last {FORM_GAMES} games against the same line.</li>
                 : <li><b>Player legs are priced from form, not by a bookmaker.</b> A player who cleared a line in 7 of his last {FORM_GAMES} games reads as about an 80% chance; short runs are pulled toward 50% so they are not overtrusted. A bookmaker will usually pay less than the multiplier shown.</li>}
-              <li><b>Touchdown odds: type them from your app.</b> Our feed has no touchdown prices, so each touchdown leg has a box for the app's odds (for example −290 or +105). The payout and value then update; they are kept on this device.</li>
-              <li><b>Our chance all land</b> counts how legs move together. Legs from different games are independent. Legs from the same game are not: a player's yards and his own touchdown, or a quarterback and his receiver, tend to land together, while two team-mates rarely both score. Those links are measured from 2020 to 2025 games, the way sportsbooks price same-game parlays; the app reprices same-game parlays itself, so compare its total with the break-even shown.</li>
-              {price === 'dk' && <li><b>DraftKings lines.</b> The lines are DraftKings' own, from ESPN; ESPN does not carry the prices, so each leg is shown at the usual ≈ −115 (break-even 53.5%). The model picks the over or the under. At DraftKings' lines the books know more than any model, so the chances are corrected by how the model did at those lines: on 2026 games it never saw, the side it picked won 53–57% of the time. Treat any value as small, and check the app's real price.</li>}
+              <li><b>Slips are ranked by our chance that every leg lands</b>, highest first. More legs means a lower chance. Lines such as "4+ receptions" or "40+ rushing yds" are milestone props in the app.</li>
+              <li><b>Our chance all land</b> counts how legs move together. Legs from different games are independent. Legs from the same game are not: a player's yards and his own touchdown, or a quarterback and his receiver, tend to land together, while two team-mates rarely both score. Those links are measured from 2020 to 2025 games, the way sportsbooks price same-game parlays.</li>
               <li>{data.source === 'model' ? 'The model reads the injury report, but late news such as inactives and weather can still change things.' : 'Form does not account for injuries, weather or game plans.'} Check team news before kick-off.</li>
             </Typography>
           </Box>

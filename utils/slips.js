@@ -256,7 +256,7 @@ export function slipChance(legs, links = {}, { draws = 6000 } = {}) {
 // legs set, only slips of exactly that many legs. accept(legs) can demand a
 // mix, such as at least one touchdown leg. A player may give one yardage leg
 // and his own touchdown, never two yardage legs.
-export function buildSlips(allLegs, target, { count = 3, minLegs = 2, maxLegs = 8, overshoot = 1.25, accept = () => true, lift = {}, perGame = 2 } = {}) {
+export function buildSlips(allLegs, target, { count = 3, minLegs = 2, maxLegs = 8, overshoot = 1.25, undershoot = 0.85, accept = () => true, lift = {}, perGame = 2 } = {}) {
   // Candidates from every size of leg, so big payouts and touchdown legs are
   // in reach, not only the safest short-priced lines.
   const band = (l) => `${l.td ? 'td' : 'prop'}-${l.mult < 1.3 ? 0 : l.mult < 1.7 ? 1 : l.mult < 2.5 ? 2 : 3}`;
@@ -268,10 +268,12 @@ export function buildSlips(allLegs, target, { count = 3, minLegs = 2, maxLegs = 
   });
   const legs = [...bands.values()].flat().sort((x, y) => y.p - x.p);
   if (!legs.length) return [];
+  // A slip counts for a payout if it lands within -15% / +25% of it.
+  const lo = target * undershoot;
   const hi = target * overshoot;
   const best = Math.max(...legs.map((l) => l.mult));
   for (let size = minLegs; size <= maxLegs; size += 1) {
-    if (best ** size < target) continue;
+    if (best ** size < lo) continue;
     const found = [];
     const pick = [];
     const players = new Map(); // playerId -> { td } for the legs already picked
@@ -280,7 +282,7 @@ export function buildSlips(allLegs, target, { count = 3, minLegs = 2, maxLegs = 
     const walk = (start, mult) => {
       if (found.length > 400 || budget-- <= 0) return;
       if (pick.length === size) {
-        if (mult >= target && accept(pick)) {
+        if (mult >= lo && accept(pick)) {
           const plain = pick.reduce((s, l) => s * l.p, 1);
           const p = slipChance(pick, lift);
           found.push({ legs: [...pick], mult, p, boost: p / plain });
@@ -288,7 +290,7 @@ export function buildSlips(allLegs, target, { count = 3, minLegs = 2, maxLegs = 
         return;
       }
       // Even the biggest legs left cannot reach the target from here.
-      if (mult * best ** (size - pick.length) < target) return;
+      if (mult * best ** (size - pick.length) < lo) return;
       for (let i = start; i < legs.length; i += 1) {
         const l = legs[i];
         const m = mult * l.mult;

@@ -34,11 +34,11 @@ test('game legs take the favourite with the margin removed', () => {
 test('slips reach the target with as few legs as they can', () => {
   const legs = Array.from({ length: 10 }, (_, i) => ({ id: `l${i}`, playerId: `p${i}`, gameId: `g${i % 5}`, p: 0.8 - i * 0.03, mult: 1 / (0.8 - i * 0.03) }));
   const [best] = buildSlips(legs, 2);
-  expect(best.mult).toBeGreaterThanOrEqual(2);
+  expect(best.mult).toBeGreaterThanOrEqual(2 * 0.85); // within -15% of the target
   expect(best.mult).toBeLessThanOrEqual(2.5);
   const three = buildSlips(legs, 3);
   expect(three.length).toBeGreaterThan(0);
-  three.forEach((s) => expect(s.mult).toBeGreaterThanOrEqual(3));
+  three.forEach((s) => expect(s.mult).toBeGreaterThanOrEqual(3 * 0.85));
   expect(new Set(three.map((s) => s.legs.length)).size).toBe(1);
   const one = buildSlips([{ ...legs[0] }, { ...legs[1], playerId: 'p0' }], 1.2);
   expect(one).toEqual([]);
@@ -87,17 +87,16 @@ test('a set leg count gives slips of exactly that size, and long shots need a re
   expect(shots[0].why[0]).toMatch(/allows 30% more TDs/);
 });
 
-test('slips stay close to the chosen payout, or say they cannot', () => {
+test('slips have the chosen number of legs, likeliest first', () => {
   const { slipsFor } = require('../components/Slips');
   const td = (i, p) => ({ id: `t${i}`, playerId: `p${i}`, gameId: `g${i}`, td: true, p, mult: 1 / p });
-  const legs = [td(1, 0.5), td(2, 0.48), td(3, 0.47), td(4, 0.45)];
-  const auto = slipsFor(legs, { target: 3, legs: 'auto', markets: ['td'] });
-  expect(auto.nearest).toBe(false);
-  auto.slips.forEach((s) => expect(s.mult).toBeLessThanOrEqual(3 * 1.25));
-  const three = slipsFor(legs, { target: 3, legs: 3, markets: ['td'] });
-  expect(three.nearest).toBe(true);
-  expect(three.slips[0].legs).toHaveLength(3);
-  expect(three.slips[0].mult).toBeCloseTo(1 / (0.5 * 0.48 * 0.47), 5);
+  const legs = [td(1, 0.3), td(2, 0.6), td(3, 0.5), td(4, 0.45)];
+  const two = slipsFor(legs, { legs: 2, markets: ['td'] });
+  two.slips.forEach((s) => expect(s.legs).toHaveLength(2));
+  expect(two.slips[0].legs.map((l) => l.id).sort()).toEqual(['t2', 't3']);
+  expect(two.slips.map((s) => s.p)).toEqual([...two.slips.map((s) => s.p)].sort((a, b) => b - a));
+  const three = slipsFor(legs, { legs: 3, markets: ['td'] });
+  expect(three.slips[0].legs.map((l) => l.id).sort()).toEqual(['t2', 't3', 't4']);
 });
 
 test('joint chance: exact for different games, linked within a game', () => {
