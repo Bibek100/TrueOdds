@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Box, Typography } from '@mui/material';
 import { C } from '../brand';
-import { legsFor, loadModel, LongShots, NearestNote, priceOf, SlipCard, SlipControls, slipsFor, useSlipSettings } from './Slips';
+import { legsFor, loadModel, LongShots, NearestNote, priceOf, SlipCard, SlipControls, slipsFor, useAppOdds, useSlipSettings, withAppOdds } from './Slips';
 
 // The best same-game parlays for one NFL game, from the TrueOdds model, in the
 // same style as the Slip builder. It disappears once the game kicks off, and
@@ -21,13 +21,14 @@ export default function GameParlay({ gameId, title }) {
     return () => { off = true; clearInterval(tick); clearInterval(refresh); };
   }, []);
 
+  const appOdds = useAppOdds();
   const legs = useMemo(
     () => {
       const live = (l) => String(l.gameId) === String(gameId) && new Date(l.date).getTime() > now;
       const priced = legsFor(model, priceOf(settings, model)).filter(live);
-      return priced.length ? priced : (model?.legs || []).filter(live);
+      return withAppOdds(priced.length ? priced : (model?.legs || []).filter(live), appOdds);
     },
-    [model, gameId, now, settings.price],
+    [model, gameId, now, settings.price, appOdds],
   );
   const result = useMemo(
     () => slipsFor(legs, { target, legs: legCount, markets }, { lift: model?.lift, perGame: 8, count: 2 }),
@@ -35,8 +36,8 @@ export default function GameParlay({ gameId, title }) {
   );
   const { slips } = result;
   const shots = useMemo(
-    () => (model?.longShots || []).filter((l) => String(l.gameId) === String(gameId) && new Date(l.date).getTime() > now),
-    [model, gameId, now],
+    () => withAppOdds((model?.longShots || []).filter((l) => String(l.gameId) === String(gameId) && new Date(l.date).getTime() > now), appOdds),
+    [model, gameId, now, appOdds],
   );
 
   if (!legs.length) return null;
@@ -67,7 +68,7 @@ export default function GameParlay({ gameId, title }) {
         </Box>
       )}
       <Typography sx={{ color: C.muted, fontSize: '0.76rem', mt: 1.5 }}>
-        Chances are the model's raw view, with no bookmaker odds in it; bookmakers usually pay less, especially on same-game parlays. Information only, not betting advice.
+        Prices are the sportsbook's (type touchdown odds from your app); chances are our model's. Information only, not betting advice.
       </Typography>
     </Box>
   );

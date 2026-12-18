@@ -4,7 +4,7 @@ import { C } from '../brand';
 import { getNflLeaders, getUpcoming } from '../services/espn';
 import { getPlayerProfile } from '../services/players';
 import { playerLegs, FORM_GAMES } from '../utils/slips';
-import { Leg, loadModel, LongShots, ModelNote, NearestNote, priceOf, SlipCard, SlipControls, slipsFor, useSlipSettings } from './Slips';
+import { Leg, loadModel, LongShots, ModelNote, NearestNote, priceOf, SlipCard, SlipControls, slipsFor, useAppOdds, useSlipSettings, withAppOdds } from './Slips';
 
 // Without a model file: this season's yardage leaders whose team plays this
 // week, priced from their hit rate over recent games.
@@ -72,12 +72,14 @@ export default function ParlayPage() {
   }, [loaded, now]);
   const { markets } = settings;
   const price = priceOf(settings, data);
+  const appOdds = useAppOdds();
   // Legs at the chosen book's real prices, or the model's fair prices.
   const pool = useMemo(() => {
     if (!data) return [];
-    if (price === 'fair' || !data.priced) return data.legs;
-    return data.priced(price).filter((l) => new Date(l.date).getTime() > now);
-  }, [data, price, now]);
+    const legs = price === 'fair' || !data.priced ? data.legs : data.priced(price).filter((l) => new Date(l.date).getTime() > now);
+    return withAppOdds(legs, appOdds);
+  }, [data, price, now, appOdds]);
+  const shots = useMemo(() => withAppOdds(data?.longShots || [], appOdds), [data, appOdds]);
   const result = useMemo(() => (data ? slipsFor(pool, { target, legs: legCount, markets }, { lift: data.lift }) : { slips: [] }), [data, pool, target, legCount, markets]);
   const { slips } = result;
   const strongest = useMemo(() => [...(data?.legs || [])].sort((a, b) => b.p - a.p).slice(0, 12), [data]);
@@ -121,9 +123,10 @@ export default function ParlayPage() {
             <Typography sx={{ fontWeight: 700, fontSize: '0.9rem', mb: 0.5 }}>How to read this</Typography>
             <Typography component="ul" sx={{ color: C.muted, fontSize: '0.86rem', m: 0, pl: 2.5, '& li': { mb: 0.4 } }}>
               {data.source === 'model'
-                ? <li><b>Chances come from the TrueOdds model, not a bookmaker.</b> It weighs each player's last {FORM_GAMES} games and usage, the opposing defence against his position, both teams' recent scoring, home or away, and injuries. The multiplier is the fair price for that chance; a bookmaker will usually pay less. The green and grey marks show his last {FORM_GAMES} games against the same line.</li>
+                ? <li><b>Prices are the sportsbook's; every prediction is ours.</b> "Ours" is the TrueOdds model's chance, from each player's last {FORM_GAMES} games and usage, the opposing defence against his position, both teams' recent scoring, home or away, and injuries. The green and grey marks show his last {FORM_GAMES} games against the same line.</li>
                 : <li><b>Player legs are priced from form, not by a bookmaker.</b> A player who cleared a line in 7 of his last {FORM_GAMES} games reads as about an 80% chance; short runs are pulled toward 50% so they are not overtrusted. A bookmaker will usually pay less than the multiplier shown.</li>}
-              <li><b>Fair odds are not a sportsbook's payout.</b> The big number is the fair price for the real chance that all legs land (1 ÷ the chance). Legs from different games are independent, so their chances multiply. Legs from the same game are not: a player's yards and his own touchdown, or a quarterback and his receiver, tend to land together, while two team-mates rarely both score. Those links are measured from 2020 to 2025 games and the joint chance is worked out with them, the way sportsbooks price same-game parlays. A sportsbook pays its own price, usually less.</li>
+              <li><b>Touchdown odds: type them from your app.</b> Our feed has no touchdown prices, so each touchdown leg has a box for the app's odds (for example −290 or +105). The payout and value then update; they are kept on this device.</li>
+              <li><b>Our chance all land</b> counts how legs move together. Legs from different games are independent. Legs from the same game are not: a player's yards and his own touchdown, or a quarterback and his receiver, tend to land together, while two team-mates rarely both score. Those links are measured from 2020 to 2025 games, the way sportsbooks price same-game parlays; the app reprices same-game parlays itself, so compare its total with the break-even shown.</li>
               {price === 'dk' && <li><b>DraftKings lines.</b> The lines are DraftKings' own, from ESPN; ESPN does not carry the prices, so each leg is shown at the usual ≈ −115 (break-even 53.5%). The model picks the over or the under. At DraftKings' lines the books know more than any model, so the chances are corrected by how the model did at those lines: on 2026 games it never saw, the side it picked won 53–57% of the time. Treat any value as small, and check the app's real price.</li>}
               <li>{data.source === 'model' ? 'The model reads the injury report, but late news such as inactives and weather can still change things.' : 'Form does not account for injuries, weather or game plans.'} Check team news before kick-off.</li>
             </Typography>
@@ -135,7 +138,7 @@ export default function ParlayPage() {
               <Typography sx={{ color: C.muted, fontSize: '0.9rem', mb: 1.5, maxWidth: 820 }}>
                 The hardest legs. These players are not their team's usual scorers, but something in this game points their way: a defence that gives up touchdowns to their position, touches freed by injured team-mates, or a high projected score. Most of these will miss; the chance shown is the real one.
               </Typography>
-              <LongShots legs={data.longShots} lift={data.lift} />
+              <LongShots legs={shots} lift={data.lift} />
             </Box>
           )}
 

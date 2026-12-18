@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
-import { Box, Typography } from '@mui/material';
+import React, { useState, useSyncExternalStore } from 'react';
+import { Box, InputBase, Typography } from '@mui/material';
 import { C } from '../brand';
-import { buildSlips, dkLegs, longShots, marketOf, modelLegs, pricedLegs } from '../utils/slips';
+import { buildSlips, decimalOf, dkLegs, longShots, marketOf, modelLegs, pricedLegs } from '../utils/slips';
 import Segmented from './Segmented';
 import { darkLogo } from '../utils/logos';
 import { PlayerName } from './PlayerProfile';
@@ -13,7 +13,35 @@ export const BOOK_NAMES = { dk: 'DraftKings lines', draftkings: 'DraftKings', fa
 const americanText = (a) => (a > 0 ? `+${a}` : `${a}`);
 const valueText = (v) => `${v >= 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}%`;
 
-// The legs to build from: the model's fair prices, or one book's real prices.
+// ---- Odds typed in from the reader's own sportsbook app ---------------------
+// For props with no price in our feeds (touchdowns), the reader types the
+// app's odds; they are kept on this device, per game and player.
+const ODDS_KEY = 'trueodds.appOdds.v1';
+let appOdds = (() => { try { return JSON.parse(localStorage.getItem(ODDS_KEY)) || {}; } catch { return {}; } })();
+const oddsSubs = new Set();
+export function setAppOdds(key, american) {
+  appOdds = { ...appOdds };
+  if (american == null) delete appOdds[key]; else appOdds[key] = american;
+  try { localStorage.setItem(ODDS_KEY, JSON.stringify(appOdds)); } catch { /* private mode: keep in memory */ }
+  oddsSubs.forEach((f) => f());
+}
+export const useAppOdds = () => useSyncExternalStore((cb) => { oddsSubs.add(cb); return () => oddsSubs.delete(cb); }, () => appOdds);
+const oddsKey = (l) => `${l.gameId}:${l.playerId}:${l.td ? 'td' : l.id}`;
+
+// Legs with a price where one is known: the feed's, or the app odds typed in.
+// Legs still without a price are marked noPrice; slips are built from them by
+// our chance, and their payout appears once the app's odds are typed.
+export function withAppOdds(legs, odds) {
+  return legs.map((l) => {
+    if (l.price != null && !l.tdFair) return l;
+    const a = odds[oddsKey(l)];
+    if (a == null) return { ...l, noPrice: true, price: null };
+    const dec = decimalOf(a);
+    return { ...l, price: a, appPrice: true, approx: false, tdFair: false, noPrice: false, mult: dec, value: l.p * dec - 1 };
+  });
+}
+
+// The legs to build from: one book's prices where known, or our legs.
 export function legsFor(model, price) {
   if (!model) return [];
   return price && price !== 'fair' && model.priced ? model.priced(price) : model.legs;
@@ -86,9 +114,9 @@ export function SlipControls({ settings, books = [] }) {
   const price = settings.price || books[0] || 'fair';
   return (
     <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-      {books.length > 0 && (
+      {books.length > 1 && (
         <Control label="Prices">
-          <Segmented label="Prices" value={price} onChange={setPrice} options={[...books.map((b) => [b, BOOK_NAMES[b] || b]), ['fair', 'Our fair odds']]} sx={WRAP} />
+          <Segmented label="Prices" value={price} onChange={setPrice} options={books.map((b) => [b, BOOK_NAMES[b] || b])} sx={WRAP} />
         </Control>
       )}
       <Control label="Payout">
@@ -191,59 +219,80 @@ export function Leg({ leg, showGame = true }) {
           ? <Box component="ul" sx={{ m: 0, mt: 0.4, pl: 2, color: C.skyLight, fontSize: '0.74rem', '& li': { mb: 0.1 } }}>{leg.why.map((w) => <li key={w}>{w}</li>)}</Box>
           : <Matchup leg={leg} />}
       </Box>
-      <Box sx={{ textAlign: 'right' }}>
-        {leg.price != null ? (
-          <>
-            <Typography sx={{ fontWeight: 800, fontSize: '0.95rem', ...num }}>{leg.approx ? '≈ ' : ''}{americanText(leg.price)}</Typography>
-            <Typography sx={{ color: C.muted, fontSize: '0.72rem', ...num }}>ours {pctText(leg.p)}</Typography>
-            <Typography sx={{ color: leg.value >= 0 ? C.good : C.bad, fontSize: '0.7rem', fontWeight: 700, ...num }}>{valueText(leg.value)} value</Typography>
-          </>
+      <Box sx={{ textAlign: 'right', minWidth: 74 }}>
+        {leg.price != null && !leg.appPrice ? (
+          <Typography sx={{ fontWeight: 800, fontSize: '0.95rem', ...num }}>{leg.approx ? '≈ ' : ''}{americanText(leg.price)}</Typography>
         ) : (
-          <>
-            <Typography sx={{ fontWeight: 800, fontSize: '0.95rem', ...num }}>{x(leg.mult)}</Typography>
-            <Typography sx={{ color: C.muted, fontSize: '0.72rem', ...num }}>{leg.tdFair ? `fair · ours ${pctText(leg.p)}` : pctText(leg.p)}</Typography>
-          </>
+          <OddsInput leg={leg} />
+        )}
+        <Typography sx={{ color: C.skyLight, fontSize: '0.74rem', fontWeight: 700, ...num }}>ours {pctText(leg.p)}</Typography>
+        {leg.price != null && (
+          <Typography sx={{ color: leg.value >= 0 ? C.good : C.bad, fontSize: '0.7rem', fontWeight: 700, ...num }}>{valueText(leg.value)} value</Typography>
         )}
       </Box>
     </Box>
   );
 }
 
+// A small box for the app's odds (e.g. -290 or +105).
+function OddsInput({ leg }) {
+  const key = oddsKey(leg);
+  const [text, setText] = useState(leg.appPrice ? americanText(leg.price) : '');
+  const commit = () => {
+    const v = parseInt(String(text).replace(/[^0-9+-]/g, ''), 10);
+    if (!text.trim()) setAppOdds(key, null);
+    else if (Number.isFinite(v) && Math.abs(v) >= 100) { setAppOdds(key, v); setText(americanText(v)); }
+  };
+  return (
+    <InputBase
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+      placeholder="app odds"
+      inputProps={{ 'aria-label': `App odds for ${leg.who} ${leg.market}`, inputMode: 'text', style: { textAlign: 'right' } }}
+      sx={{ width: 74, px: 0.75, py: 0.1, borderRadius: 1, border: `1px solid ${leg.appPrice ? C.skyLight : C.lineStrong}`, color: C.text, fontWeight: 800, fontSize: '0.9rem', ...num, '& input::placeholder': { color: C.muted, opacity: 1, fontWeight: 500, fontSize: '0.78rem' } }}
+    />
+  );
+}
+
 export function SlipCard({ slip, index, showGame = true, label }) {
   const boost = slip.boost && slip.boost > 1.04 ? Math.round((slip.boost - 1) * 100) : 0;
-  const book = slip.legs[0]?.book;
-  const priced = book && slip.legs.every((l) => l.book === book);
+  const missing = slip.legs.filter((l) => l.price == null).length;
   const sameGame = new Set(slip.legs.map((l) => l.gameId)).size < slip.legs.length;
-  const fair = slip.p > 0 ? 1 / slip.p : slip.mult;
+  const typed = slip.legs.some((l) => l.appPrice);
+  const approx = slip.legs.some((l) => l.approx);
+  const breakEven = slip.p > 0 ? 1 / slip.p : null;
   const value = slip.p * slip.mult - 1;
+  const source = [approx && '≈ DraftKings lines', typed && 'your app odds'].filter(Boolean).join(' + ');
   return (
     <Box component="article" aria-label={`Option ${index + 1}`} sx={{ borderRadius: 3, backgroundColor: C.surface, border: `1px solid ${index === 0 ? C.skyLight : C.line}`, overflow: 'hidden', minWidth: 0 }}>
       <Box sx={{ px: 2, py: 1.5, backgroundColor: C.raised, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 2 }}>
         <Box>
           <Typography sx={{ color: index === 0 ? C.skyLight : C.muted, fontSize: '0.76rem', fontWeight: 700 }}>{label || (index === 0 ? 'Best option' : `Option ${index + 1}`)}{label ? '' : ` · ${slip.legs.length} legs`}</Typography>
           <Typography sx={{ fontWeight: 800, fontSize: '1.7rem', lineHeight: 1.1, letterSpacing: '-0.02em', ...num }}>
-            {x(priced ? slip.mult : fair)}<Box component="span" sx={{ ml: 0.75, fontSize: '0.72rem', fontWeight: 600, letterSpacing: 0, color: C.muted }}>{priced ? `${book === 'dk' ? '≈ DraftKings' : BOOK_NAMES[book] || book} price${slip.legs.some((l) => l.tdFair) ? ' (TD legs at fair odds)' : ''}${sameGame ? ', before same-game adjustment' : ''}` : 'fair odds'}</Box>
+            {pctText(slip.p)}<Box component="span" sx={{ ml: 0.75, fontSize: '0.72rem', fontWeight: 600, letterSpacing: 0, color: C.muted }}>our chance all land, {oneIn(slip.p)}</Box>
           </Typography>
         </Box>
         <Box sx={{ textAlign: 'right' }}>
-          <Typography sx={{ fontWeight: 800, fontSize: '1.1rem', ...num }}>{pctText(slip.p)}</Typography>
-          <Typography sx={{ color: C.muted, fontSize: '0.74rem' }}>chance all land, {oneIn(slip.p)}</Typography>
-          {priced ? (
-            <Typography sx={{ color: C.muted, fontSize: '0.7rem', ...num }}>fair price for our chance: {x(fair)}</Typography>
-          ) : slip.p > 0 && Math.abs(fair - slip.mult) / slip.mult > 0.04 && (
-            <Typography sx={{ color: C.muted, fontSize: '0.7rem', ...num }}>legs multiplied: {x(slip.mult)}</Typography>
+          {missing === 0 ? (
+            <>
+              <Typography sx={{ fontWeight: 800, fontSize: '1.1rem', ...num }}>{x(slip.mult)}</Typography>
+              <Typography sx={{ color: C.muted, fontSize: '0.72rem' }}>payout{sameGame ? ' before same-game adjustment' : ''}</Typography>
+              <Typography sx={{ color: C.muted, fontSize: '0.68rem' }}>{source}</Typography>
+            </>
+          ) : (
+            <Typography sx={{ color: C.gold, fontSize: '0.74rem', fontWeight: 600, maxWidth: 150 }}>Type the app's odds for {missing === 1 ? 'the marked leg' : `${missing} legs`} to see the payout</Typography>
           )}
         </Box>
       </Box>
-      {priced && (
-        <Typography sx={{ px: 2, py: 0.75, fontSize: '0.76rem', fontWeight: 600, borderBottom: `1px solid ${C.line}`, color: sameGame || slip.legs.some((l) => l.tdFair) ? C.gold : value >= 0 ? C.good : C.bad }}>
-          {slip.legs.some((l) => l.tdFair) && !sameGame
-            ? 'Touchdown legs: ESPN has no DraftKings touchdown prices, so they are at our fair odds. Check the app for the real total.'
-            : sameGame
-            ? `Same-game legs: ${book === 'dk' ? 'DraftKings' : BOOK_NAMES[book] || book} reprices these in the app, usually lower. Worth it only if the app pays at least ${x(fair)}.`
+      {missing === 0 && (
+        <Typography sx={{ px: 2, py: 0.75, fontSize: '0.76rem', fontWeight: 600, borderBottom: `1px solid ${C.line}`, color: sameGame ? C.gold : value >= 0 ? C.good : C.bad }}>
+          {sameGame
+            ? `Same-game parlay: the app reprices these legs together, usually lower. Worth it only if the app's total pays at least ${x(breakEven)}.`
             : value >= 0
-              ? `Good value: the book pays ${valueText(value)} more than our chance is worth${book === 'dk' ? ' at the usual ≈ −115 price' : ''}.`
-              : `Poor value: the book pays ${valueText(value).slice(1)} less than our chance is worth${book === 'dk' ? ' at the usual ≈ −115 price' : ''}.`}
+              ? `Good value: the payout is ${valueText(value)} more than our chance needs (break-even ${x(breakEven)}).`
+              : `Poor value: the payout is ${valueText(value).slice(1)} less than our chance needs (break-even ${x(breakEven)}).`}
         </Typography>
       )}
       {boost > 0 && (
