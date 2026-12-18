@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Box, Typography } from '@mui/material';
 import { C } from '../brand';
-import { loadModel, LongShots, NearestNote, SlipCard, SlipControls, slipsFor, useSlipSettings } from './Slips';
+import { legsFor, loadModel, LongShots, NearestNote, priceOf, SlipCard, SlipControls, slipsFor, useSlipSettings } from './Slips';
 
 // The best same-game parlays for one NFL game, from the TrueOdds model, in the
 // same style as the Slip builder. It disappears once the game kicks off, and
@@ -22,8 +22,12 @@ export default function GameParlay({ gameId, title }) {
   }, []);
 
   const legs = useMemo(
-    () => (model?.legs || []).filter((l) => String(l.gameId) === String(gameId) && new Date(l.date).getTime() > now),
-    [model, gameId, now],
+    () => {
+      const live = (l) => String(l.gameId) === String(gameId) && new Date(l.date).getTime() > now;
+      const priced = legsFor(model, priceOf(settings, model)).filter(live);
+      return priced.length ? priced : (model?.legs || []).filter(live);
+    },
+    [model, gameId, now, settings.price],
   );
   const result = useMemo(
     () => slipsFor(legs, { target, legs: legCount, markets }, { lift: model?.lift, perGame: 8, count: 2 }),
@@ -46,7 +50,7 @@ export default function GameParlay({ gameId, title }) {
           <Typography sx={{ color: C.muted, fontSize: '0.86rem' }}>{title ? `${title} · ` : ''}{kickoff} · from the TrueOdds model. Gone at kick-off.</Typography>
         </Box>
       </Box>
-      <Box sx={{ mb: 2 }}><SlipControls settings={settings} /></Box>
+      <Box sx={{ mb: 2 }}><SlipControls settings={settings} books={model?.books || []} /></Box>
       <NearestNote result={result} settings={settings} />
       {slips.length === 0
         ? <Typography sx={{ color: C.muted, fontSize: '0.9rem' }}>No {legCount === 'auto' ? '' : `${legCount}-leg `}slip with these markets reaches {target}× in this game. Try another payout, leg count or more markets.</Typography>

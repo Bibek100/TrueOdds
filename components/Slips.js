@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Box, Typography } from '@mui/material';
 import { C } from '../brand';
-import { buildSlips, longShots, marketOf, modelLegs } from '../utils/slips';
+import { buildSlips, dkLegs, longShots, marketOf, modelLegs, pricedLegs } from '../utils/slips';
 import Segmented from './Segmented';
 import { darkLogo } from '../utils/logos';
 import { PlayerName } from './PlayerProfile';
@@ -9,6 +9,16 @@ import { PlayerName } from './PlayerProfile';
 // Shared by the Slip builder and the same-game parlay under each NFL game.
 
 export const TARGETS = [1.5, 2, 3, 4, 5, 7, 10, 15, 20, 50];
+export const BOOK_NAMES = { dk: 'DraftKings lines', draftkings: 'DraftKings', fanduel: 'FanDuel', betmgm: 'BetMGM', williamhill_us: 'Caesars', espnbet: 'ESPN BET', betrivers: 'BetRivers', fanatics: 'Fanatics', bet365: 'bet365' };
+const americanText = (a) => (a > 0 ? `+${a}` : `${a}`);
+const valueText = (v) => `${v >= 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}%`;
+
+// The legs to build from: the model's fair prices, or one book's real prices.
+export function legsFor(model, price) {
+  if (!model) return [];
+  return price && price !== 'fair' && model.priced ? model.priced(price) : model.legs;
+}
+
 export const MARKETS = [
   ['td', 'Touchdown'],
   ['rec', 'Receptions'],
@@ -23,7 +33,8 @@ export function useSlipSettings(initial = {}) {
   const [target, setTarget] = useState(initial.target ?? 3);
   const [legs, setLegs] = useState(initial.legs ?? 'auto');
   const [markets, setMarkets] = useState(initial.markets ?? MARKETS.map(([k]) => k));
-  return { target, setTarget, legs, setLegs, markets, setMarkets };
+  const [price, setPrice] = useState(null); // null: the first book with prices, else fair odds
+  return { target, setTarget, legs, setLegs, markets, setMarkets, price, setPrice };
 }
 
 // Slips for the chosen settings. Only legs from the picked markets are used,
@@ -67,10 +78,19 @@ function Control({ label, children }) {
   );
 }
 
-export function SlipControls({ settings }) {
-  const { target, setTarget, legs, setLegs, markets, setMarkets } = settings;
+// The price mode in use: what the reader picked, or the first book with prices.
+export const priceOf = (settings, model) => settings.price || model?.books?.[0] || 'fair';
+
+export function SlipControls({ settings, books = [] }) {
+  const { target, setTarget, legs, setLegs, markets, setMarkets, setPrice } = settings;
+  const price = settings.price || books[0] || 'fair';
   return (
     <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+      {books.length > 0 && (
+        <Control label="Prices">
+          <Segmented label="Prices" value={price} onChange={setPrice} options={[...books.map((b) => [b, BOOK_NAMES[b] || b]), ['fair', 'Our fair odds']]} sx={WRAP} />
+        </Control>
+      )}
       <Control label="Payout">
         <Segmented label="Target payout" value={target} onChange={setTarget} options={TARGETS.map((t) => [t, `${t}×`])} sx={WRAP} />
       </Control>
@@ -106,7 +126,12 @@ export async function loadModel() {
     const legs = players.flatMap((p) => modelLegs(p).map((l) => decorate(l, p)));
     const byId = new Map(players.map((p) => [p.id, p]));
     const shots = longShots(players).map((l) => decorate(l, byId.get(l.playerId)));
-    return { games: [...new Set(players.map((p) => p.game))], legs, longShots: shots, source: 'model', tested: data.model?.tested || null, lift: data.lift || {} };
+    // Books that price at least one of these players, in the file's order.
+    const has = new Set(players.flatMap((p) => Object.values(p.odds || {}).flatMap((lines) => Object.values(lines).flatMap((b) => Object.keys(b)))));
+    const books = (data.books || []).filter((b) => has.has(b));
+    if (players.some((p) => p.dk)) books.push('dk');
+    const priced = (book) => players.flatMap((p) => (book === 'dk' ? dkLegs(p) : pricedLegs(p, book)).map((l) => decorate(l, p)));
+    return { games: [...new Set(players.map((p) => p.game))], legs, books, priced, longShots: shots, source: 'model', tested: data.model?.tested || null, lift: data.rho ? { rho: data.rho } : data.lift || {} };
   } catch {
     return null;
   }
@@ -167,8 +192,18 @@ export function Leg({ leg, showGame = true }) {
           : <Matchup leg={leg} />}
       </Box>
       <Box sx={{ textAlign: 'right' }}>
-        <Typography sx={{ fontWeight: 800, fontSize: '0.95rem', ...num }}>{x(leg.mult)}</Typography>
-        <Typography sx={{ color: C.muted, fontSize: '0.72rem', ...num }}>{pctText(leg.p)}</Typography>
+        {leg.price != null ? (
+          <>
+            <Typography sx={{ fontWeight: 800, fontSize: '0.95rem', ...num }}>{leg.approx ? '≈ ' : ''}{americanText(leg.price)}</Typography>
+            <Typography sx={{ color: C.muted, fontSize: '0.72rem', ...num }}>ours {pctText(leg.p)}</Typography>
+            <Typography sx={{ color: leg.value >= 0 ? C.good : C.bad, fontSize: '0.7rem', fontWeight: 700, ...num }}>{valueText(leg.value)} value</Typography>
+          </>
+        ) : (
+          <>
+            <Typography sx={{ fontWeight: 800, fontSize: '0.95rem', ...num }}>{x(leg.mult)}</Typography>
+            <Typography sx={{ color: C.muted, fontSize: '0.72rem', ...num }}>{leg.tdFair ? `fair · ours ${pctText(leg.p)}` : pctText(leg.p)}</Typography>
+          </>
+        )}
       </Box>
     </Box>
   );
@@ -176,18 +211,41 @@ export function Leg({ leg, showGame = true }) {
 
 export function SlipCard({ slip, index, showGame = true, label }) {
   const boost = slip.boost && slip.boost > 1.04 ? Math.round((slip.boost - 1) * 100) : 0;
+  const book = slip.legs[0]?.book;
+  const priced = book && slip.legs.every((l) => l.book === book);
+  const sameGame = new Set(slip.legs.map((l) => l.gameId)).size < slip.legs.length;
+  const fair = slip.p > 0 ? 1 / slip.p : slip.mult;
+  const value = slip.p * slip.mult - 1;
   return (
     <Box component="article" aria-label={`Option ${index + 1}`} sx={{ borderRadius: 3, backgroundColor: C.surface, border: `1px solid ${index === 0 ? C.skyLight : C.line}`, overflow: 'hidden', minWidth: 0 }}>
       <Box sx={{ px: 2, py: 1.5, backgroundColor: C.raised, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 2 }}>
         <Box>
           <Typography sx={{ color: index === 0 ? C.skyLight : C.muted, fontSize: '0.76rem', fontWeight: 700 }}>{label || (index === 0 ? 'Best option' : `Option ${index + 1}`)}{label ? '' : ` · ${slip.legs.length} legs`}</Typography>
-          <Typography sx={{ fontWeight: 800, fontSize: '1.7rem', lineHeight: 1.1, letterSpacing: '-0.02em', ...num }}>{x(slip.mult)}</Typography>
+          <Typography sx={{ fontWeight: 800, fontSize: '1.7rem', lineHeight: 1.1, letterSpacing: '-0.02em', ...num }}>
+            {x(priced ? slip.mult : fair)}<Box component="span" sx={{ ml: 0.75, fontSize: '0.72rem', fontWeight: 600, letterSpacing: 0, color: C.muted }}>{priced ? `${book === 'dk' ? '≈ DraftKings' : BOOK_NAMES[book] || book} price${slip.legs.some((l) => l.tdFair) ? ' (TD legs at fair odds)' : ''}${sameGame ? ', before same-game adjustment' : ''}` : 'fair odds'}</Box>
+          </Typography>
         </Box>
         <Box sx={{ textAlign: 'right' }}>
           <Typography sx={{ fontWeight: 800, fontSize: '1.1rem', ...num }}>{pctText(slip.p)}</Typography>
           <Typography sx={{ color: C.muted, fontSize: '0.74rem' }}>chance all land, {oneIn(slip.p)}</Typography>
+          {priced ? (
+            <Typography sx={{ color: C.muted, fontSize: '0.7rem', ...num }}>fair price for our chance: {x(fair)}</Typography>
+          ) : slip.p > 0 && Math.abs(fair - slip.mult) / slip.mult > 0.04 && (
+            <Typography sx={{ color: C.muted, fontSize: '0.7rem', ...num }}>legs multiplied: {x(slip.mult)}</Typography>
+          )}
         </Box>
       </Box>
+      {priced && (
+        <Typography sx={{ px: 2, py: 0.75, fontSize: '0.76rem', fontWeight: 600, borderBottom: `1px solid ${C.line}`, color: sameGame || slip.legs.some((l) => l.tdFair) ? C.gold : value >= 0 ? C.good : C.bad }}>
+          {slip.legs.some((l) => l.tdFair) && !sameGame
+            ? 'Touchdown legs: ESPN has no DraftKings touchdown prices, so they are at our fair odds. Check the app for the real total.'
+            : sameGame
+            ? `Same-game legs: ${book === 'dk' ? 'DraftKings' : BOOK_NAMES[book] || book} reprices these in the app, usually lower. Worth it only if the app pays at least ${x(fair)}.`
+            : value >= 0
+              ? `Good value: the book pays ${valueText(value)} more than our chance is worth${book === 'dk' ? ' at the usual ≈ −115 price' : ''}.`
+              : `Poor value: the book pays ${valueText(value).slice(1)} less than our chance is worth${book === 'dk' ? ' at the usual ≈ −115 price' : ''}.`}
+        </Typography>
+      )}
       {boost > 0 && (
         <Typography sx={{ px: 2, py: 0.75, fontSize: '0.76rem', color: C.good, fontWeight: 600, borderBottom: `1px solid ${C.line}`, backgroundColor: 'rgba(61,220,145,0.06)' }}>
           These legs tend to land together: +{boost}% chance over treating them as separate.

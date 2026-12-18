@@ -4,7 +4,7 @@ import { C } from '../brand';
 import { getNflLeaders, getUpcoming } from '../services/espn';
 import { getPlayerProfile } from '../services/players';
 import { playerLegs, FORM_GAMES } from '../utils/slips';
-import { Leg, loadModel, LongShots, ModelNote, NearestNote, SlipCard, SlipControls, slipsFor, useSlipSettings } from './Slips';
+import { Leg, loadModel, LongShots, ModelNote, NearestNote, priceOf, SlipCard, SlipControls, slipsFor, useSlipSettings } from './Slips';
 
 // Without a model file: this season's yardage leaders whose team plays this
 // week, priced from their hit rate over recent games.
@@ -71,7 +71,14 @@ export default function ParlayPage() {
     return { ...loaded, legs, longShots: (loaded.longShots || []).filter(live), games: [...new Set(legs.map((l) => l.gameId))] };
   }, [loaded, now]);
   const { markets } = settings;
-  const result = useMemo(() => (data ? slipsFor(data.legs, { target, legs: legCount, markets }, { lift: data.lift }) : { slips: [] }), [data, target, legCount, markets]);
+  const price = priceOf(settings, data);
+  // Legs at the chosen book's real prices, or the model's fair prices.
+  const pool = useMemo(() => {
+    if (!data) return [];
+    if (price === 'fair' || !data.priced) return data.legs;
+    return data.priced(price).filter((l) => new Date(l.date).getTime() > now);
+  }, [data, price, now]);
+  const result = useMemo(() => (data ? slipsFor(pool, { target, legs: legCount, markets }, { lift: data.lift }) : { slips: [] }), [data, pool, target, legCount, markets]);
   const { slips } = result;
   const strongest = useMemo(() => [...(data?.legs || [])].sort((a, b) => b.p - a.p).slice(0, 12), [data]);
 
@@ -83,7 +90,7 @@ export default function ParlayPage() {
       </Typography>
       {data?.source === 'model' && <ModelNote tested={data.tested} />}
 
-      <Box sx={{ mb: 3 }}><SlipControls settings={settings} /></Box>
+      <Box sx={{ mb: 3 }}><SlipControls settings={settings} books={data?.books || []} /></Box>
 
       {state.loading && (
         <Box sx={{ maxWidth: 480 }}>
@@ -116,7 +123,8 @@ export default function ParlayPage() {
               {data.source === 'model'
                 ? <li><b>Chances come from the TrueOdds model, not a bookmaker.</b> It weighs each player's last {FORM_GAMES} games and usage, the opposing defence against his position, both teams' recent scoring, home or away, and injuries. The multiplier is the fair price for that chance; a bookmaker will usually pay less. The green and grey marks show his last {FORM_GAMES} games against the same line.</li>
                 : <li><b>Player legs are priced from form, not by a bookmaker.</b> A player who cleared a line in 7 of his last {FORM_GAMES} games reads as about an 80% chance; short runs are pulled toward 50% so they are not overtrusted. A bookmaker will usually pay less than the multiplier shown.</li>}
-              <li><b>Every leg must land.</b> More legs means more that can go wrong, so options with fewer legs come first, then the higher chance. Legs that tend to land together, such as a player's yards with his own touchdown or a quarterback with his receiver, raise the chance; this is measured from past games, not guessed.</li>
+              <li><b>Fair odds are not a sportsbook's payout.</b> The big number is the fair price for the real chance that all legs land (1 ÷ the chance). Legs from different games are independent, so their chances multiply. Legs from the same game are not: a player's yards and his own touchdown, or a quarterback and his receiver, tend to land together, while two team-mates rarely both score. Those links are measured from 2020 to 2025 games and the joint chance is worked out with them, the way sportsbooks price same-game parlays. A sportsbook pays its own price, usually less.</li>
+              {price === 'dk' && <li><b>DraftKings lines.</b> The lines are DraftKings' own, from ESPN; ESPN does not carry the prices, so each leg is shown at the usual ≈ −115 (break-even 53.5%). The model picks the over or the under. At DraftKings' lines the books know more than any model, so the chances are corrected by how the model did at those lines: on 2026 games it never saw, the side it picked won 53–57% of the time. Treat any value as small, and check the app's real price.</li>}
               <li>{data.source === 'model' ? 'The model reads the injury report, but late news such as inactives and weather can still change things.' : 'Form does not account for injuries, weather or game plans.'} Check team news before kick-off.</li>
             </Typography>
           </Box>

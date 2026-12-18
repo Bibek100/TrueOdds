@@ -99,3 +99,44 @@ test('slips stay close to the chosen payout, or say they cannot', () => {
   expect(three.slips[0].legs).toHaveLength(3);
   expect(three.slips[0].mult).toBeCloseTo(1 / (0.5 * 0.48 * 0.47), 5);
 });
+
+test('joint chance: exact for different games, linked within a game', () => {
+  const { slipChance, bothLand, normInv } = require('./slips');
+  expect(normInv(0.5)).toBeCloseTo(0, 6);
+  expect(normInv(0.975)).toBeCloseTo(1.959964, 4);
+  // Independent normals: plain product. Perfectly linked: the smaller chance.
+  expect(bothLand(0.6, 0.4, 0)).toBeCloseTo(0.24, 6);
+  expect(bothLand(0.5, 0.5, 0.5)).toBeCloseTo(1 / 3, 3); // 1/4 + asin(0.5)/(2*pi)
+  const yards = { id: 'a', playerId: 'p1', gameId: 'g', team: 't', position: 'RB', stat: 'rush_yds', p: 0.6 };
+  const td = { id: 'b', playerId: 'p1', gameId: 'g', team: 't', position: 'RB', td: true, p: 0.4 };
+  const other = { id: 'c', playerId: 'p2', gameId: 'h', team: 'u', position: 'WR', stat: 'rec', p: 0.7 };
+  const rho = { 'same player: yards + TD': 0.3 };
+  expect(slipChance([yards, other], { rho })).toBeCloseTo(0.42, 6);
+  const linked = slipChance([yards, td], { rho });
+  expect(linked).toBeGreaterThan(0.24);
+  expect(linked).toBeLessThan(0.4);
+  // Three legs from one game: simulation lands near the exact pair times the third when the third is unlinked.
+  const third = { id: 'd', playerId: 'p3', gameId: 'g', team: 'v', position: 'WR', stat: 'rec', p: 0.5 };
+  expect(slipChance([yards, td, third], { rho }, { draws: 40000 })).toBeCloseTo(linked * 0.5, 2);
+});
+
+test('DraftKings lines: the model picks the side, and an under runs against an over', () => {
+  const { dkLegs, slipChance } = require('./slips');
+  const player = { id: 'k', name: 'K', pos: 'TE', team: 't', game: 'g', markets: { td: 0.36 },
+    recent: { rec: [3, 6, 2, 4, 5, 3, 7, 4, 2, 5], rec_yds: [30, 70, 20, 45, 60, 40, 80, 50, 25, 55], td: [0, 1, 0, 0, 1, 0, 0, 1, 0, 0] },
+    dk: { rec: { line: 4.5, over: 0.39 }, rec_yds: { line: 54.5, over: 0.58 } } };
+  const legs = dkLegs(player);
+  const rec = legs.find((l) => l.stat === 'rec');
+  expect(rec.under).toBe(true);
+  expect(rec.p).toBeCloseTo(0.61, 6);
+  expect(rec.market).toBe('Under 4.5 receptions');
+  expect(rec.hits).toBe(6); // games under 4.5
+  const yds = legs.find((l) => l.stat === 'rec_yds');
+  expect(yds.under).toBe(false);
+  expect(legs.find((l) => l.td).tdFair).toBe(true);
+  // Same player, under receptions with over receiving yards: strongly opposed, so less likely together.
+  const rho = { 'same player: two yardage props': 0.27 };
+  const r = { ...rec, stat: 'rec', playerId: 'k', gameId: 'g' };
+  const y = { ...yds, stat: 'rush_yds', playerId: 'k', gameId: 'g' };
+  expect(slipChance([r, y], { rho })).toBeLessThan(r.p * y.p);
+});
