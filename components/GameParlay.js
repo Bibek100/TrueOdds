@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Box, Typography } from '@mui/material';
 import { C } from '../brand';
-import { loadModel, LongShots, SlipCard, SlipControls, slipsFor, useSlipSettings } from './Slips';
+import { loadModel, LongShots, SlipControls, SlipGrid, slipsFor, useSlipSettings } from './Slips';
 
 // The best same-game parlays for one NFL game, from the TrueOdds model, in the
 // same style as the Slip builder. It disappears once the game kicks off, and
@@ -26,7 +26,7 @@ export default function GameParlay({ gameId, title }) {
     [model, gameId, now],
   );
   const result = useMemo(
-    () => slipsFor(legs, { legs: legCount, markets }, { lift: model?.lift, perGame: 8, count: 3 }),
+    () => slipsFor(legs, { legs: legCount, markets }, { lift: model?.lift, perGame: 8, count: 9 }),
     [legs, legCount, markets, model],
   );
   const { slips } = result;
@@ -50,15 +50,13 @@ export default function GameParlay({ gameId, title }) {
       {slips.length === 0
         ? <Typography sx={{ color: C.muted, fontSize: '0.9rem' }}>No {legCount}-leg slip with these markets in this game. Try fewer legs or more markets.</Typography>
         : (
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: `repeat(${slips.length}, minmax(0, 1fr))` }, gap: 2 }}>
-            {slips.map((s, i) => <SlipCard key={s.legs.map((l) => l.id).join()} slip={s} index={i} showGame={false} />)}
-          </Box>
+          <SlipGrid key={`${legCount}-${markets.join()}`} slips={slips} showGame={false} />
         )}
       {shots.length > 0 && (
         <Box sx={{ mt: 2.5 }}>
           <Typography sx={{ fontWeight: 800, fontSize: '1.05rem' }}>Long shots in this game</Typography>
           <Typography sx={{ color: C.muted, fontSize: '0.84rem', mb: 1.25 }}>Hard picks, kept apart from the slips above: not the usual scorers, so most will miss.</Typography>
-          <LongShots legs={shots} lift={model?.lift} showGame={false} />
+          <LongShots legs={shots} lift={model?.lift} size={legCount} showGame={false} />
         </Box>
       )}
       <Typography sx={{ color: C.muted, fontSize: '0.76rem', mt: 1.5 }}>

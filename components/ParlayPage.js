@@ -4,7 +4,7 @@ import { C } from '../brand';
 import { getNflLeaders, getUpcoming } from '../services/espn';
 import { getPlayerProfile } from '../services/players';
 import { playerLegs, FORM_GAMES } from '../utils/slips';
-import { Leg, loadModel, LongShots, ModelNote, SlipCard, SlipControls, slipsFor, useSlipSettings } from './Slips';
+import { Leg, loadModel, LongShots, ModelNote, SlipControls, SlipGrid, slipsFor, useSlipSettings } from './Slips';
 
 // Without a model file: this season's yardage leaders whose team plays this
 // week, priced from their hit rate over recent games.
@@ -72,7 +72,7 @@ export default function ParlayPage() {
   }, [loaded, now]);
   const { markets } = settings;
   const shots = data?.longShots || [];
-  const result = useMemo(() => (data ? slipsFor(data.legs, { legs: legCount, markets }, { lift: data.lift }) : { slips: [] }), [data, legCount, markets]);
+  const result = useMemo(() => (data ? slipsFor(data.legs, { legs: legCount, markets }, { lift: data.lift, count: 12 }) : { slips: [] }), [data, legCount, markets]);
   const { slips } = result;
   const strongest = useMemo(() => [...(data?.legs || [])].sort((a, b) => b.p - a.p).slice(0, 12), [data]);
 
@@ -105,9 +105,7 @@ export default function ParlayPage() {
           {slips.length === 0
             ? <Alert severity="info" sx={{ borderRadius: 2 }}>No {legCount}-leg slip with these markets. Try fewer legs or more markets.</Alert>
             : (
-              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: `repeat(${Math.min(slips.length, 3)}, minmax(0, 1fr))` }, gap: 2 }}>
-                {slips.map((s, i) => <SlipCard key={s.legs.map((l) => l.id).join()} slip={s} index={i} />)}
-              </Box>
+              <SlipGrid key={`${legCount}-${markets.join()}`} slips={slips} />
             )}
 
           <Box sx={{ mt: 2, p: 2, borderRadius: 2, border: `1px solid ${C.line}`, backgroundColor: 'rgba(15,24,41,0.6)' }}>
@@ -128,7 +126,7 @@ export default function ParlayPage() {
               <Typography sx={{ color: C.muted, fontSize: '0.9rem', mb: 1.5, maxWidth: 820 }}>
                 The hardest legs. These players are not their team's usual scorers, but something in this game points their way: a defence that gives up touchdowns to their position, touches freed by injured team-mates, or a high projected score. Most of these will miss; the chance shown is the real one.
               </Typography>
-              <LongShots legs={shots} lift={data.lift} />
+              <LongShots legs={shots} lift={data.lift} size={legCount} />
             </Box>
           )}
 

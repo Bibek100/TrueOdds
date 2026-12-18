@@ -203,6 +203,25 @@ export function SlipCard({ slip, index, showGame = true, label }) {
   );
 }
 
+// Slips in rows of three, likeliest first, with more on request. Goes back to
+// the first row when the choices change (a new key from the parent).
+export function SlipGrid({ slips, showGame = true, label }) {
+  const [shown, setShown] = useState(3);
+  const more = slips.length - shown;
+  return (
+    <>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: `repeat(${Math.min(slips.length, 3)}, minmax(0, 1fr))` }, gap: 2 }}>
+        {slips.slice(0, shown).map((s, i) => <SlipCard key={s.legs.map((l) => l.id).join()} slip={s} index={i} showGame={showGame} label={label && `${label} · option ${i + 1} · ${s.legs.length} legs`} />)}
+      </Box>
+      {more > 0 && (
+        <ButtonBase onClick={() => setShown((n) => n + 3)} sx={{ mt: 1.5, px: 2, py: 1, borderRadius: 2, border: `1px solid ${C.line}`, color: C.skyLight, fontWeight: 700, fontSize: '0.86rem' }}>
+          Show more options ({more} more, lower chance)
+        </ButtonBase>
+      )}
+    </>
+  );
+}
+
 const MARKET_NAME = { pass_yds: 'Passing yds', rush_yds: 'Rushing yds', rec_yds: 'Receiving yds', rec: 'Receptions' };
 
 // How the model did on games it never saw while learning, at the kind of lines
@@ -232,7 +251,7 @@ export function ModelNote({ tested }) {
 // The hardest legs: touchdowns from players who are not the usual scorers, set
 // up by this game. Shown with the reasons, and as the likeliest 2- and 3-leg
 // combinations of them.
-export function LongShots({ legs, lift, showGame = true }) {
+export function LongShots({ legs, lift, size = 2, showGame = true }) {
   const [open, setOpen] = useState(false);
   if (!legs.length) return null;
   if (!open) {
@@ -242,16 +261,13 @@ export function LongShots({ legs, lift, showGame = true }) {
       </ButtonBase>
     );
   }
-  const combos = [2, 3]
-    .map((n) => buildSlips(legs, 1, { minLegs: n, maxLegs: n, overshoot: Infinity, perGame: 8, count: 1, lift })[0])
-    .filter(Boolean);
+  // Long-shot slips with the chosen number of legs, likeliest first.
+  const combos = buildSlips(legs, 1, { minLegs: size, maxLegs: size, overshoot: Infinity, undershoot: 0, perGame: 8, count: 9, lift });
   return (
     <Box>
-      {combos.length > 0 && (
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: `repeat(${combos.length}, minmax(0, 1fr))` }, gap: 2, mb: 2 }}>
-          {combos.map((s, i) => <SlipCard key={s.legs.map((l) => l.id).join()} slip={s} index={i} label={`Long shot · ${s.legs.length} touchdowns`} showGame={showGame} />)}
-        </Box>
-      )}
+      {combos.length > 0
+        ? <Box sx={{ mb: 2 }}><SlipGrid key={size} slips={combos} showGame={showGame} label="Long shot" /></Box>
+        : <Typography sx={{ color: C.muted, fontSize: '0.86rem', mb: 1.5 }}>Not enough long shots for {size} legs here. Try fewer legs.</Typography>}
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 4, px: 2, borderRadius: 3, backgroundColor: C.surface, border: `1px solid ${C.line}` }}>
         {legs.slice(0, 10).map((l) => <Leg key={l.id} leg={l} showGame={showGame} />)}
       </Box>
