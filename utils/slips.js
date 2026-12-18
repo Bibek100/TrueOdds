@@ -109,8 +109,10 @@ export const marketOf = (leg) => (leg.td ? 'td' : STAT_MARKET[leg.stat] || leg.s
 // The kind of pair two legs make, as measured by the model's correlate step.
 export function pairKind(a, b) {
   if (a.gameId !== b.gameId) return 'different games';
+  // A 2+ touchdowns leg moves with other legs the way a touchdown leg does.
+  const isTd = (l) => l.td || l.stat === 'tds';
   if (a.playerId === b.playerId) {
-    if (a.td || b.td) return 'same player: yards + TD';
+    if (isTd(a) || isTd(b)) return 'same player: yards + TD';
     return new Set([a.stat, b.stat]).size === 2 && [a.stat, b.stat].every((x) => x === 'rec' || x === 'rec_yds') ? 'same player: yards + receptions' : 'same player: two yardage props';
   }
   if (!a.team || !b.team || a.team !== b.team) return 'opponents';
@@ -119,7 +121,7 @@ export function pairKind(a, b) {
     const other = qb === a ? b : a;
     return other.stat === 'rec' || other.stat === 'rec_yds' ? 'QB + his receiver' : 'QB + team-mate (other)';
   }
-  if (a.td && b.td) return 'two team-mates: both TD';
+  if (isTd(a) && isTd(b)) return 'two team-mates: both TD';
   if ((a.stat === 'rec' || a.stat === 'rec_yds') && (b.stat === 'rec' || b.stat === 'rec_yds')) return 'two team-mates: both receiving';
   return 'two team-mates: other';
 }
@@ -256,7 +258,7 @@ export function slipChance(legs, links = {}, { draws = 6000 } = {}) {
 // legs set, only slips of exactly that many legs. accept(legs) can demand a
 // mix, such as at least one touchdown leg. A player may give one yardage leg
 // and his own touchdown, never two yardage legs.
-export function buildSlips(allLegs, target, { count = 3, minLegs = 2, maxLegs = 8, overshoot = 1.25, undershoot = 0.85, accept = () => true, lift = {}, perGame = 2 } = {}) {
+export function buildSlips(allLegs, target, { count = 3, minLegs = 2, maxLegs = 8, overshoot = 1.25, undershoot = 0.85, accept = () => true, lift = {}, perGame = 2, reuse = 3, distinct = 0, bandSize = 14 } = {}) {
   // Candidates from every size of leg, so big payouts and touchdown legs are
   // in reach, not only the safest short-priced lines.
   const band = (l) => `${l.td ? 'td' : 'prop'}-${l.mult < 1.3 ? 0 : l.mult < 1.7 ? 1 : l.mult < 2.5 ? 2 : 3}`;
@@ -264,28 +266,35 @@ export function buildSlips(allLegs, target, { count = 3, minLegs = 2, maxLegs = 
   [...allLegs].sort((x, y) => y.p - x.p).forEach((l) => {
     const k = band(l);
     if (!bands.has(k)) bands.set(k, []);
-    if (bands.get(k).length < 14) bands.get(k).push(l);
+    if (bands.get(k).length < bandSize) bands.get(k).push(l);
   });
-  const legs = [...bands.values()].flat().sort((x, y) => y.p - x.p);
-  if (!legs.length) return [];
+  const all = [...bands.values()].flat().sort((x, y) => y.p - x.p);
+  if (!all.length) return [];
+  let legs = all;
   // A slip counts for a payout if it lands within -15% / +25% of it.
   const lo = target * undershoot;
   const hi = target * overshoot;
   const best = Math.max(...legs.map((l) => l.mult));
   for (let size = minLegs; size <= maxLegs; size += 1) {
     if (best ** size < lo) continue;
+    // Options should differ: a leg may appear in at most `reuse` of them. The
+    // search runs again without the legs already used up, until there are
+    // `count` options or nothing more can be built.
+    const out = [];
+    const used = new Map();
+    legs = all;
+    for (let round = 0; round < 6 && out.length < count; round += 1) {
     const found = [];
     const pick = [];
     const players = new Map(); // playerId -> { td } for the legs already picked
     const games = new Map();
+    const kinds = new Map(); // market -> legs picked from it; `distinct` markets are needed in all
     let budget = 300000;
     const walk = (start, mult) => {
       if (found.length > 400 || budget-- <= 0) return;
       if (pick.length === size) {
         if (mult >= lo && accept(pick)) {
-          const plain = pick.reduce((s, l) => s * l.p, 1);
-          const p = slipChance(pick, lift);
-          found.push({ legs: [...pick], mult, p, boost: p / plain });
+          found.push({ legs: [...pick], mult, plain: pick.reduce((s, l) => s * l.p, 1) });
         }
         return;
       }
@@ -298,27 +307,44 @@ export function buildSlips(allLegs, target, { count = 3, minLegs = 2, maxLegs = 
         const had = players.get(l.playerId);
         if (had && (had.td || !l.td)) continue;
         if ((games.get(l.gameId) || 0) >= perGame) continue;
+        const kind = marketOf(l);
+        // Not enough legs left to reach the number of different markets asked for.
+        if (kinds.size + (kinds.has(kind) ? 0 : 1) + (size - pick.length - 1) < Math.min(distinct, size)) continue;
+        kinds.set(kind, (kinds.get(kind) || 0) + 1);
         pick.push(l);
         if (l.playerId) players.set(l.playerId, { td: Boolean(had?.td || l.td) });
         games.set(l.gameId, (games.get(l.gameId) || 0) + 1);
         walk(i + 1, m);
         pick.pop();
+        if (kinds.get(kind) > 1) kinds.set(kind, kinds.get(kind) - 1); else kinds.delete(kind);
         if (l.playerId) { if (had) players.set(l.playerId, had); else players.delete(l.playerId); }
         games.set(l.gameId, games.get(l.gameId) - 1);
       }
     };
     walk(0, 1);
-    if (found.length) {
-      found.sort((x, y) => y.p - x.p);
-      const out = [];
-      for (const s of found) {
-        // Each option should be a real alternative, not the same slip with one leg swapped.
-        const ids = new Set(s.legs.map((l) => l.id));
-        const similar = out.some((o) => o.legs.filter((l) => ids.has(l.id)).length > Math.max(1, Math.floor(size / 2)));
-        if (!similar) out.push(s);
-        if (out.length === count) break;
-      }
-      return out;
+    if (!found.length) break;
+    // The joint chance is costly to work out, so only the likeliest slips by
+    // plain multiplication get it, first as a quick estimate to rank them;
+    // the options that are kept get the full calculation below.
+    const ranked = found.sort((x, y) => y.plain - x.plain).slice(0, 60).map((s) => ({ ...s, p: slipChance(s.legs, lift, { draws: 1200 }) })).sort((x, y) => y.p - x.p);
+    for (const s of ranked) {
+      // Each option should be a real alternative, not the same slip with one leg swapped.
+      const ids = new Set(s.legs.map((l) => l.id));
+      const similar = out.some((o) => o.legs.filter((l) => ids.has(l.id)).length > Math.max(1, Math.floor(size / 2)));
+      if (similar || s.legs.some((l) => (used.get(l.id) || 0) >= reuse)) continue;
+      out.push(s);
+      s.legs.forEach((l) => used.set(l.id, (used.get(l.id) || 0) + 1));
+      if (out.length === count) break;
+    }
+    // Search again without the legs that are used up; if none are, without
+    // any leg already in an option, so the next options are new ones.
+    let left = legs.filter((l) => (used.get(l.id) || 0) < reuse);
+    if (left.length === legs.length) left = legs.filter((l) => !used.has(l.id));
+    if (left.length === legs.length) break;
+    legs = left;
+    }
+    if (out.length) {
+      return out.map((s) => { const p = slipChance(s.legs, lift); return { legs: s.legs, mult: s.mult, p, boost: p / s.plain }; }).sort((x, y) => y.p - x.p);
     }
   }
   return [];
@@ -328,7 +354,10 @@ export function buildSlips(allLegs, target, { count = 3, minLegs = 2, maxLegs = 
 // chance is the model's; the last ten games are shown as context only. Each
 // market offers a safe, a steady and a bolder line.
 // [market, label, lowest line worth offering]: below these a bookmaker would not bother.
-const MODEL_MARKETS = [['pass_yds', 'passing yds', 150], ['rush_yds', 'rushing yds', 20], ['rec_yds', 'receiving yds', 20], ['rec', 'receptions', 2]];
+const MODEL_MARKETS = [
+  ['pass_yds', 'passing yds', 150], ['rush_yds', 'rushing yds', 20], ['rec_yds', 'receiving yds', 20], ['rec', 'receptions', 2],
+  ['car', 'rush attempts', 8], ['rush_rec_yds', 'rush + rec yds', 30], ['pass_cmp', 'completions', 12], ['pass_att', 'pass attempts', 20], ['pass_td', 'passing TDs', 1],
+];
 export function modelLegs(player) {
   const base = { kind: 'player', source: 'model', gameId: player.game, playerId: player.id, who: player.name, position: player.pos, team: player.team };
   const legs = [];
@@ -356,6 +385,14 @@ export function modelLegs(player) {
     const p = Math.min(0.95, td);
     legs.push({ ...base, id: `${player.id}-td`, td: true, market: 'Anytime touchdown', p, mult: 1 / p, hits: vals.filter(Boolean).length, n: vals.length, pattern: vals.map(Boolean) });
   }
+  // Two or more touchdowns: rare for anyone, so it is offered from 8%.
+  const many = player.markets?.tds;
+  const k = many ? many.lines.indexOf(2) : -1;
+  if (k >= 0 && many.p[k] >= 0.08) {
+    const vals = (player.recent || player.last8)?.tds || [];
+    const p = many.p[k];
+    legs.push({ ...base, id: `${player.id}-tds-2`, stat: 'tds', market: '2+ touchdowns', p, mult: 1 / p, hits: vals.filter((v) => v >= 2).length, n: vals.length, pattern: vals.map((v) => v >= 2), values: vals });
+  }
   return legs;
 }
 
@@ -365,7 +402,7 @@ export function modelLegs(player) {
 // this game points his way: a defence that gives up touchdowns to his
 // position, usage freed by injured team-mates, a high projected score, or a
 // chance well above his own recent scoring rate.
-export function longShots(players) {
+export function longShots(players, { needReason = true } = {}) {
   const byTeam = new Map();
   players.forEach((p) => {
     if (typeof p.markets?.td !== 'number') return;
@@ -386,7 +423,7 @@ export function longShots(players) {
     if (m.freed >= 0.1) why.push(`team-mates out free up ${Math.round(m.freed * 100)}% of the team's touches`);
     if (m.teamPoints >= 26) why.push(`team projected for ${Math.round(m.teamPoints)} pts`);
     if (td >= rate * 1.4) { const k = vals.filter(Boolean).length; why.push(`chance well above his usual scoring rate (${k} ${k === 1 ? 'TD' : 'TDs'} in last ${vals.length})`); }
-    if (!why.length) return;
+    if (needReason && !why.length) return;
     legs.push({
       kind: 'player', source: 'model', gameId: p.game, playerId: p.id, who: p.name, position: p.pos, team: p.team,
       id: `${p.id}-td`, td: true, market: 'Anytime touchdown', p: td, mult: 1 / td, why,

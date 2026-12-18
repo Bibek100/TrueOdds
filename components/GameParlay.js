@@ -26,7 +26,7 @@ export default function GameParlay({ gameId, title }) {
     [model, gameId, now],
   );
   const result = useMemo(
-    () => slipsFor(legs, { legs: legCount, markets }, { lift: model?.lift, perGame: 8, count: 9 }),
+    () => slipsFor(legs, { legs: legCount, markets }, { lift: model?.lift, perGame: 8, count: 12, reuse: 4 }),
     [legs, legCount, markets, model],
   );
   const { slips } = result;
@@ -52,11 +52,11 @@ export default function GameParlay({ gameId, title }) {
         : (
           <SlipGrid key={`${legCount}-${markets.join()}`} slips={slips} showGame={false} />
         )}
-      {shots.length > 0 && (
+      {(shots.length > 0 || (model?.outsiders || []).some((l) => String(l.gameId) === String(gameId))) && (
         <Box sx={{ mt: 2.5 }}>
           <Typography sx={{ fontWeight: 800, fontSize: '1.05rem' }}>Long shots in this game</Typography>
-          <Typography sx={{ color: C.muted, fontSize: '0.84rem', mb: 1.25 }}>Hard picks, kept apart from the slips above: not the usual scorers, so most will miss.</Typography>
-          <LongShots legs={shots} lift={model?.lift} size={legCount} showGame={false} />
+          <Typography sx={{ color: C.muted, fontSize: '0.84rem', mb: 1.25 }}>Hard picks, kept apart from the slips above. Each has at least one player who is not a usual scorer, alone or next to a likely one, so most will miss.</Typography>
+          <LongShots legs={shots} outsiders={(model?.outsiders || []).filter((l) => String(l.gameId) === String(gameId) && new Date(l.date).getTime() > now)} anchors={legs} lift={model?.lift} size={legCount} showGame={false} />
         </Box>
       )}
       <Typography sx={{ color: C.muted, fontSize: '0.76rem', mt: 1.5 }}>

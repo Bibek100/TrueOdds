@@ -68,13 +68,14 @@ export default function ParlayPage() {
     if (!loaded) return null;
     const live = (l) => new Date(l.date).getTime() > now;
     const legs = loaded.legs.filter(live);
-    return { ...loaded, legs, longShots: (loaded.longShots || []).filter(live), games: [...new Set(legs.map((l) => l.gameId))] };
+    return { ...loaded, legs, longShots: (loaded.longShots || []).filter(live), outsiders: (loaded.outsiders || []).filter(live), games: [...new Set(legs.map((l) => l.gameId))] };
   }, [loaded, now]);
   const { markets } = settings;
   const shots = data?.longShots || [];
-  const result = useMemo(() => (data ? slipsFor(data.legs, { legs: legCount, markets }, { lift: data.lift, count: 12 }) : { slips: [] }), [data, legCount, markets]);
+  const result = useMemo(() => (data ? slipsFor(data.legs, { legs: legCount, markets }, { lift: data.lift, count: 18 }) : { slips: [] }), [data, legCount, markets]);
   const { slips } = result;
   const strongest = useMemo(() => [...(data?.legs || [])].sort((a, b) => b.p - a.p).slice(0, 12), [data]);
+  const twice = useMemo(() => (data?.legs || []).filter((l) => l.stat === 'tds').sort((a, b) => b.p - a.p).slice(0, 12), [data]);
 
   return (
     <Container maxWidth="lg" sx={{ py: { xs: 4, md: 6 }, color: C.text }}>
@@ -120,13 +121,23 @@ export default function ParlayPage() {
             </Typography>
           </Box>
 
-          {data.longShots?.length > 0 && (
+          {(data.longShots?.length > 0 || data.outsiders?.length > 0) && (
             <Box component="section" aria-label="Long shots" sx={{ mt: 5 }}>
               <Typography component="h2" sx={{ fontWeight: 800, fontSize: '1.35rem', mb: 0.5 }}>Long shots: touchdowns the game sets up</Typography>
               <Typography sx={{ color: C.muted, fontSize: '0.9rem', mb: 1.5, maxWidth: 820 }}>
                 The hardest legs. These players are not their team's usual scorers, but something in this game points their way: a defence that gives up touchdowns to their position, touches freed by injured team-mates, or a high projected score. Most of these will miss; the chance shown is the real one.
               </Typography>
-              <LongShots legs={shots} lift={data.lift} size={legCount} />
+              <LongShots legs={shots} outsiders={data.outsiders} anchors={data.legs} lift={data.lift} size={legCount} />
+            </Box>
+          )}
+
+          {twice.length > 0 && (
+            <Box component="section" aria-label="Most likely to score twice" sx={{ mt: 4 }}>
+              <Typography component="h2" sx={{ fontWeight: 800, fontSize: '1.35rem', mb: 0.5 }}>Most likely to score twice this week</Typography>
+              <Typography sx={{ color: C.muted, fontSize: '0.9rem', mb: 1.5, maxWidth: 820 }}>Our chance of two or more touchdowns, across every game still to play. Even the likeliest player scores twice only about one time in five, so these are long shots.</Typography>
+              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 4, px: 2, borderRadius: 3, backgroundColor: C.surface, border: `1px solid ${C.line}` }}>
+                {twice.map((l) => <Leg key={l.id} leg={l} />)}
+              </Box>
             </Box>
           )}
 

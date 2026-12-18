@@ -139,3 +139,13 @@ test('DraftKings lines: the model picks the side, and an under runs against an o
   const y = { ...yds, stat: 'rush_yds', playerId: 'k', gameId: 'g' };
   expect(slipChance([r, y], { rho })).toBeLessThan(r.p * y.p);
 });
+
+test('options differ: a leg appears in at most three of them', () => {
+  const legs = Array.from({ length: 16 }, (_, i) => ({ id: `l${i}`, playerId: `p${i}`, gameId: `g${i}`, stat: 'rec', p: 0.9 - i * 0.01, mult: 1 / (0.9 - i * 0.01) }));
+  const slips = buildSlips(legs, 1, { minLegs: 2, maxLegs: 2, overshoot: Infinity, undershoot: 0, count: 12 });
+  expect(slips).toHaveLength(12);
+  const uses = {};
+  slips.forEach((s) => s.legs.forEach((l) => { uses[l.id] = (uses[l.id] || 0) + 1; }));
+  expect(Math.max(...Object.values(uses))).toBeLessThanOrEqual(3);
+  expect(slips.map((s) => s.p)).toEqual([...slips.map((s) => s.p)].sort((a, b) => b - a));
+});

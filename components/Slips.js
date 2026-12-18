@@ -19,10 +19,16 @@ export function legsFor(model, price) {
 
 export const MARKETS = [
   ['td', 'Touchdown'],
+  ['tds', '2+ touchdowns'],
   ['rec', 'Receptions'],
   ['rec_yds', 'Receiving yds'],
   ['rush_yds', 'Rushing yds'],
   ['pass_yds', 'Passing yds'],
+  ['car', 'Rush attempts'],
+  ['rush_rec_yds', 'Rush + rec yds'],
+  ['pass_cmp', 'Completions'],
+  ['pass_att', 'Pass attempts'],
+  ['pass_td', 'Passing TDs'],
 ];
 const LEG_COUNTS = [[2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6']];
 
@@ -42,7 +48,7 @@ export function useSlipSettings(initial = {}) {
 export function slipsFor(legs, { legs: size, markets }, extra = {}) {
   const use = legs.filter((l) => markets.includes(marketOf(l)));
   const accept = (pick) => new Set(pick.map(marketOf)).size >= Math.min(markets.length, pick.length);
-  const slips = buildSlips(use, 1, { accept, minLegs: size, maxLegs: size, overshoot: Infinity, undershoot: 0, ...extra });
+  const slips = buildSlips(use, 1, { accept, distinct: Math.min(markets.length, size), minLegs: size, maxLegs: size, overshoot: Infinity, undershoot: 0, ...extra });
   return { slips, nearest: false };
 }
 
@@ -58,7 +64,7 @@ export function NearestNote({ result, settings }) {
 }
 
 // Rows of buttons wrap on phones instead of running off the screen.
-const WRAP = { flexWrap: { xs: 'wrap', sm: 'nowrap' }, '& .MuiToggleButton-root': { flexShrink: 0, whiteSpace: 'nowrap', color: 'rgba(255,255,255,0.78)', borderColor: 'rgba(255,255,255,0.2)', fontWeight: 700, px: { xs: 1.5, sm: 1.75 }, textTransform: 'none', '&.Mui-selected, &.Mui-selected:hover': { color: '#06101c', backgroundColor: C.skyLight } } };
+const WRAP = { flexWrap: 'wrap', rowGap: 0.5, '& .MuiToggleButton-root': { flexShrink: 0, whiteSpace: 'nowrap', color: 'rgba(255,255,255,0.78)', borderColor: 'rgba(255,255,255,0.2)', fontWeight: 700, px: { xs: 1.5, sm: 1.75 }, textTransform: 'none', '&.Mui-selected, &.Mui-selected:hover': { color: '#06101c', backgroundColor: C.skyLight } } };
 
 function Control({ label, children }) {
   return (
@@ -108,12 +114,14 @@ export async function loadModel() {
     const legs = players.flatMap((p) => modelLegs(p).map((l) => decorate(l, p)));
     const byId = new Map(players.map((p) => [p.id, p]));
     const shots = longShots(players).map((l) => decorate(l, byId.get(l.playerId)));
+    // Every less likely scorer, with or without a reason in this game: used with likelier scorers in the long-shot slips.
+    const outsiders = longShots(players, { needReason: false }).map((l) => decorate(l, byId.get(l.playerId)));
     // Books that price at least one of these players, in the file's order.
     const has = new Set(players.flatMap((p) => Object.values(p.odds || {}).flatMap((lines) => Object.values(lines).flatMap((b) => Object.keys(b)))));
     const books = (data.books || []).filter((b) => has.has(b));
     if (players.some((p) => p.dk)) books.push('dk');
     const priced = (book) => players.flatMap((p) => (book === 'dk' ? dkLegs(p) : pricedLegs(p, book)).map((l) => decorate(l, p)));
-    return { games: [...new Set(players.map((p) => p.game))], legs, books, priced, longShots: shots, source: 'model', tested: data.model?.tested || null, lift: data.rho ? { rho: data.rho } : data.lift || {} };
+    return { games: [...new Set(players.map((p) => p.game))], legs, books, priced, longShots: shots, outsiders, source: 'model', tested: data.model?.tested || null, lift: data.rho ? { rho: data.rho } : data.lift || {} };
   } catch {
     return null;
   }
@@ -132,13 +140,15 @@ function Pattern({ leg }) {
 
 const POS_WORD = { QB: 'QBs', RB: 'RBs', WR: 'WRs', TE: 'TEs' };
 const STAT_WORD = { pass_yds: 'passing yds', rush_yds: 'rushing yds', rec_yds: 'receiving yds', rec: 'receiving yds', td: 'TDs' };
+// The defence figure each prop is read against.
+const MATCHUP_KEY = { tds: 'td', rec: 'rec_yds', car: 'rush_yds', rush_rec_yds: 'rush_yds', pass_cmp: 'pass_yds', pass_att: 'pass_yds', pass_td: 'pass_yds' };
 
 // Why the model reads a leg as it does: the defence it faces and its team's
 // expected points. Only clear effects are named (8% or more either way).
 function Matchup({ leg }) {
   const m = leg.matchup;
   if (!m) return null;
-  const key = leg.td ? 'td' : leg.stat === 'rec' ? 'rec_yds' : leg.stat;
+  const key = leg.td ? 'td' : MATCHUP_KEY[leg.stat] || leg.stat;
   const v = m[key];
   const diff = typeof v === 'number' && v > 0 ? Math.round((v - 1) * 100) : 0;
   const parts = [];
@@ -149,6 +159,10 @@ function Matchup({ leg }) {
       </Box>,
     );
   }
+  const air = leg.td || ['rec', 'rec_yds', 'pass_yds', 'pass_cmp', 'pass_att', 'pass_td'].includes(leg.stat);
+  const ground = leg.td || ['rush_yds', 'car', 'rush_rec_yds'].includes(leg.stat);
+  if (air && m.dbOut > 0) parts.push(<Box component="span" key="db" sx={{ color: C.good, fontWeight: 600 }}>{leg.opponent} missing {m.dbOut} starting defensive back{m.dbOut > 1 ? 's' : ''}</Box>);
+  if (ground && m.frontOut > 0) parts.push(<Box component="span" key="fr" sx={{ color: C.good, fontWeight: 600 }}>{leg.opponent} missing {m.frontOut} starter{m.frontOut > 1 ? 's' : ''} up front</Box>);
   if (m.teamPoints) parts.push(<span key="t">projected {Math.round(m.teamPoints)}–{Math.round(m.oppPoints ?? 0)}</span>);
   if (m.questionable) parts.push(<Box component="span" key="q" sx={{ color: C.gold, fontWeight: 600 }}>listed questionable</Box>);
   if (m.qbOut && leg.position !== 'QB') parts.push(<Box component="span" key="qb" sx={{ color: C.gold, fontWeight: 600 }}>starting QB out</Box>);
@@ -222,7 +236,7 @@ export function SlipGrid({ slips, showGame = true, label }) {
   );
 }
 
-const MARKET_NAME = { pass_yds: 'Passing yds', rush_yds: 'Rushing yds', rec_yds: 'Receiving yds', rec: 'Receptions' };
+const MARKET_NAME = { pass_yds: 'Passing yds', rush_yds: 'Rushing yds', rec_yds: 'Receiving yds', rec: 'Receptions', car: 'Rush attempts', rush_rec_yds: 'Rush + rec yds', pass_cmp: 'Completions', pass_att: 'Pass attempts', pass_td: 'Passing TDs' };
 
 // How the model did on games it never saw while learning, at the kind of lines
 // the slips use: what it said against what happened.
@@ -232,7 +246,7 @@ export function ModelNote({ tested }) {
     <Box sx={{ mb: 3, p: 2, borderRadius: 3, border: `1px solid ${C.lineStrong}`, backgroundColor: C.surface, display: 'flex', gap: 3, flexWrap: 'wrap', alignItems: 'center' }}>
       <Box sx={{ flex: '1 1 260px', minWidth: 0 }}>
         <Typography sx={{ fontWeight: 800, color: C.skyLight }}>TrueOdds model</Typography>
-        <Typography sx={{ color: C.muted, fontSize: '0.86rem' }}>Our own model: an ensemble of six machine-learning models (linear, neural networks, a transformer that reads the last 10 games in order, and nearest neighbours), trained on NFL games from 2019 to 2025 and tested on this season's games, which it never saw while learning. It reads each player's last 10 games and usage, the opposing defence against his position, both teams' scoring over their last 10 games, home or away, and injuries. It uses no bookmaker odds or lines, so the chances are raw, not inflated.</Typography>
+        <Typography sx={{ color: C.muted, fontSize: '0.86rem' }}>Our own model: an ensemble of seven machine-learning models (linear, four neural networks, a transformer that reads the last 10 games in order, and nearest neighbours). It learned from NFL games from 2019 to 2024, was tuned on 2025 and tested on this season's games, which it never saw while learning. Each week a small correction from this season's games already played keeps it in line. It reads each player's last 10 games and usage, the opposing defence against his position and role, who is missing on both teams, his home and away record, both teams' scoring over their last 10 games, and injuries. It uses no bookmaker odds or lines, so the chances are our own, not inflated.</Typography>
       </Box>
       {rows.length > 0 && (
         <Box component="table" sx={{ borderCollapse: 'collapse', fontSize: '0.82rem', ...num, '& td, & th': { px: 1.25, py: 0.4, textAlign: 'right', borderBottom: `1px solid ${C.line}` }, '& th': { color: C.muted, fontWeight: 600 }, '& td:first-of-type, & th:first-of-type': { textAlign: 'left' }, '& tr:last-of-type td': { borderBottom: 0 } }}>
@@ -251,26 +265,36 @@ export function ModelNote({ tested }) {
 // The hardest legs: touchdowns from players who are not the usual scorers, set
 // up by this game. Shown with the reasons, and as the likeliest 2- and 3-leg
 // combinations of them.
-export function LongShots({ legs, lift, size = 2, showGame = true }) {
+export function LongShots({ legs, outsiders = legs, anchors = [], lift, size = 2, showGame = true }) {
   const [open, setOpen] = useState(false);
-  if (!legs.length) return null;
+  if (!legs.length && !outsiders.length) return null;
   if (!open) {
     return (
       <ButtonBase onClick={() => setOpen(true)} sx={{ px: 2, py: 1, borderRadius: 2, border: `1px solid ${C.line}`, color: C.muted, fontWeight: 700, fontSize: '0.84rem' }}>
-        Show long shots ({legs.length} low-chance touchdown picks)
+        Show long shots ({outsiders.length} low-chance touchdown picks)
       </ButtonBase>
     );
   }
-  // Long-shot slips with the chosen number of legs, likeliest first.
-  const combos = buildSlips(legs, 1, { minLegs: size, maxLegs: size, overshoot: Infinity, undershoot: 0, perGame: 8, count: 9, lift });
+  // Long-shot slips with the chosen number of legs, likeliest first: every
+  // one has at least one long shot, alone or next to likelier scorers (the
+  // star and the back-up, say). The pool is the likeliest scorers and the
+  // best long shots.
+  const far = new Set(outsiders.map((l) => l.id));
+  const pool = [
+    ...[...outsiders].sort((a, b) => b.p - a.p).slice(0, 16).map((l) => ({ ...l, outsider: true })),
+    ...anchors.filter((l) => l.td && !far.has(l.id)).sort((a, b) => b.p - a.p).slice(0, 12),
+  ];
+  const combos = buildSlips(pool, 1, { accept: (pick) => pick.some((l) => l.outsider), minLegs: size, maxLegs: size, overshoot: Infinity, undershoot: 0, perGame: 8, count: 12, reuse: 4, bandSize: Infinity, lift });
   return (
     <Box>
       {combos.length > 0
         ? <Box sx={{ mb: 2 }}><SlipGrid key={size} slips={combos} showGame={showGame} label="Long shot" /></Box>
         : <Typography sx={{ color: C.muted, fontSize: '0.86rem', mb: 1.5 }}>Not enough long shots for {size} legs here. Try fewer legs.</Typography>}
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 4, px: 2, borderRadius: 3, backgroundColor: C.surface, border: `1px solid ${C.line}` }}>
-        {legs.slice(0, 10).map((l) => <Leg key={l.id} leg={l} showGame={showGame} />)}
-      </Box>
+      {legs.length > 0 && (
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 4, px: 2, borderRadius: 3, backgroundColor: C.surface, border: `1px solid ${C.line}` }}>
+          {legs.slice(0, 10).map((l) => <Leg key={l.id} leg={l} showGame={showGame} />)}
+        </Box>
+      )}
     </Box>
   );
 }
