@@ -1,13 +1,13 @@
 {
   "files": {
     "main.css": "/TrueOdds/static/css/main.e1dfa8d1.css",
-    "main.js": "/TrueOdds/static/js/main.5b3c8df7.js",
+    "main.js": "/TrueOdds/static/js/main.b20c908c.js",
     "index.html": "/TrueOdds/index.html",
     "main.e1dfa8d1.css.map": "/TrueOdds/static/css/main.e1dfa8d1.css.map",
-    "main.5b3c8df7.js.map": "/TrueOdds/static/js/main.5b3c8df7.js.map"
+    "main.b20c908c.js.map": "/TrueOdds/static/js/main.b20c908c.js.map"
   },
   "entrypoints": [
     "static/css/main.e1dfa8d1.css",
-    "static/js/main.5b3c8df7.js"
+    "static/js/main.b20c908c.js"
   ]
 }
